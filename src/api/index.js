@@ -80,14 +80,14 @@ export const SelectRules = () => ajax(`/v1/uias/system/rules`, "GET");
 export const UpdateRules = (data) => ajax("/v1/uias/system/rules", "PATCH", null, data);
 
 // 凭据管理
-// 查询凭据 GET /v1/uias/user/center/:user_id/credential
+// 查询凭据    GET /v1/uias/user/center/:user_id/credential
+// 创建凭据   POST /v1/uias/user/center/:user_id/credential
+// 删除凭据 DELETE /v1/uias/user/center/:user_id/credential/:credential_id
+// 修改凭据  PATCH /v1/uias/user/center/:user_id/credential/:credential_id
 export const GetCredential = (paths) => ajax(`/v1/uias/user/center/${paths.uid}/credential`, "GET", null);
-// 删除凭据 DELETE /v1/uias/user/center/:user_id/credential
-export const DeleteCredential = (paths, data) => ajax(`/v1/uias/user/center/${paths.uid}/credential`, "DELETE", null, data);
-// 修改凭据 PATCH /v1/uias/user/center/:user_id/credential
-export const EditCredential = (paths, data) => ajax(`/v1/uias/user/center/${paths.uid}/credential`, "PATCH", null, data);
-// 创建凭据 POST /v1/uias/user/center/:user_id/credential
 export const CreateCredential = (paths, data) => ajax(`/v1/uias/user/center/${paths.uid}/credential`, "POST", null, data);
+export const DeleteCredential = (paths, data) => ajax(`/v1/uias/user/center/${paths.uid}/credential/${paths.cid}`, "DELETE", null, data);
+export const EditCredential = (paths, data) => ajax(`/v1/uias/user/center/${paths.uid}/credential/${paths.cid}`, "PATCH", null, data);
 
 // 标签管理
 // 查询标签 GET /v1/uias/user/:userId/annotation

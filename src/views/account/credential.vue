@@ -1,17 +1,19 @@
+<!-- src/views/account/credential.vue -->
 <template>
     <div>
         <div class="my_refresh">
-            <el-row>
-                <el-button size="small" type="primary" style="margin-left: 10px" :disabled="buttonDisable" @click="onOpenCreateCredential">
-                    新增访问凭据
-                </el-button>
-                <el-button size="small" type="primary" :loading="loading" style="margin-left: 10px" @click="onRefresh"> 刷新 </el-button>
-                <el-text style="margin-left: 18px"> 您最多可以创建{{ quota }}个访问凭据。 </el-text>
-            </el-row>
+            <div>
+                <el-space>
+                    <el-button size="small" type="primary" :disabled="buttonDisable" @click="onOpenCreateCredential"> 新增访问凭据 </el-button>
+                    <el-button size="small" type="primary" :loading="loading" @click="onRefresh"> 刷新 </el-button>
+                    <el-text>最多可创建{{ quota }}个访问凭据。 </el-text>
+                </el-space>
+            </div>
         </div>
 
         <el-table :data="tableData" style="width: 100%" v-loading="loading">
-            <el-table-column prop="access" label="密钥ID">
+            <el-table-column type="index" label="#" width="50" />
+            <el-table-column prop="access" label="凭据">
                 <template #default="scope">
                     <span class="access-text">{{ scope.row.access }}</span>
                 </template>
@@ -45,19 +47,21 @@
             </el-table-column>
             <el-table-column label="操作">
                 <template #default="scope">
-                    <el-button link type="primary" @click="onEditCredential(scope.row)"> 编辑 </el-button>
-                    <el-button link type="primary" v-if="scope.row.status === 'active'" @click="onSwitchStatus(scope.row)"> 停用 </el-button>
-                    <el-button link type="primary" v-else @click="onSwitchStatus(scope.row)"> 启用 </el-button>
-                    <el-button link type="primary" @click="onDeleteCredential(scope.row)"> 删除 </el-button>
+                    <el-space>
+                        <el-button link type="primary" @click="onEditCredential(scope.row)"> 编辑 </el-button>
+                        <el-button link type="primary" v-if="scope.row.status === 'active'" @click="onSwitchStatus(scope.row)"> 停用 </el-button>
+                        <el-button link type="primary" v-else @click="onSwitchStatus(scope.row)"> 启用 </el-button>
+                        <el-button link type="primary" @click="onDeleteCredential(scope.row)"> 删除 </el-button>
+                    </el-space>
                 </template>
             </el-table-column>
         </el-table>
 
-        <!-- 编辑弹窗 -->
+        <!-- Edit dialog -->
         <el-dialog v-model="editDialogVisible" title="编辑" width="500px" :close-on-click-modal="false" draggable>
             <div style="margin: 0 20px">
                 <el-form :model="editForm" label-width="auto" label-position="left">
-                    <el-form-item label="密钥ID" style="margin-bottom: 0">
+                    <el-form-item label="凭据" style="margin-bottom: 0">
                         <el-text>{{ editForm.access }}</el-text>
                     </el-form-item>
                     <el-form-item label="创建时间">
@@ -73,16 +77,14 @@
                             placeholder="请输入描述信息" />
                     </el-form-item>
                 </el-form>
-                <div style="display: flex; justify-content: flex-end; margin-top: 10px">
-                    <el-form-item size="small">
-                        <el-button @click="editDialogVisible = false">取消</el-button>
-                        <el-button type="primary" :loading="editButtonLoading" @click="onSubmitEditCredential"> 确定 </el-button>
-                    </el-form-item>
+                <div class="dialog-footer">
+                    <el-button style="width: 120px" @click="editDialogVisible = false">取消</el-button>
+                    <el-button style="width: 120px" type="primary" :loading="editButtonLoading" @click="onSubmitEditCredential">确定</el-button>
                 </div>
             </div>
         </el-dialog>
 
-        <!-- 新增弹窗 -->
+        <!-- Create dialog -->
         <el-dialog v-model="createDialogVisible" title="新增访问凭据" width="500px" :close-on-click-modal="false" draggable>
             <div style="margin: 0 20px">
                 <div class="hint-message">
@@ -104,34 +106,39 @@
                             placeholder="凭据描述信息" />
                     </el-form-item>
                 </el-form>
-                <div style="display: flex; justify-content: flex-end; margin-top: 10px">
-                    <el-form-item size="small">
-                        <el-button @click="createDialogVisible = false">取消</el-button>
-                        <el-button type="primary" :loading="createButtonLoading" @click="onSubmitCreateCredential"> 创建 </el-button>
-                    </el-form-item>
+                <div class="dialog-footer">
+                    <el-button style="width: 120px" @click="createDialogVisible = false">取消</el-button>
+                    <el-button style="width: 120px" type="primary" :loading="createButtonLoading" @click="onSubmitCreateCredential">创建</el-button>
                 </div>
             </div>
         </el-dialog>
 
-        <!-- 保存密钥弹窗 -->
-        <el-dialog v-model="SaveCredentia.DialogVisible" title="保存访问凭据" width="500px" :close-on-click-modal="false">
-            <div class="hint-message">
-                <el-text>
-                    <el-icon style="color: #1476ff"><WarningFilled /></el-icon>
-                    <span style="margin-left: 5px">{{ SaveCredentia.hintText }}</span>
-                </el-text>
+        <!-- Save credential dialog -->
+        <el-dialog v-model="SaveCredential.DialogVisible" title="保存访问凭据" width="500px" :close-on-click-modal="false">
+            <div class="save-credential-top">
+                <div class="hint-message">
+                    <el-text>
+                        <el-icon style="color: #1476ff"><WarningFilled /></el-icon>
+                        <span style="margin-left: 5px">{{ SaveCredential.hintText }}</span>
+                    </el-text>
+                </div>
+                <el-tooltip content="复制凭据" placement="left-start">
+                    <el-button link @click="onCopyCredential">
+                        <el-icon :size="18"><DocumentCopy /></el-icon>
+                    </el-button>
+                </el-tooltip>
             </div>
-            <div class="code-container" @click="handleClickCode">
-                <pre class="codepre">{{ SaveCredentia.Data }}</pre>
+            <div class="code-container" @click="SaveCredential.showFullCode = true">
+                <pre class="codepre">{{ SaveCredential.Data }}</pre>
                 <transition name="fade">
-                    <div class="overlay" v-if="!SaveCredentia.showFullCode">
-                        <span class="overlay-text">{{ SaveCredentia.overlayText }}</span>
+                    <div class="overlay" v-if="!SaveCredential.showFullCode">
+                        <span class="overlay-text">{{ SaveCredential.overlayText }}</span>
                     </div>
                 </transition>
             </div>
         </el-dialog>
 
-        <!-- 删除弹窗 -->
+        <!-- Delete dialog -->
         <el-dialog v-model="deleteDialogVisible" title="确定删除该访问凭据？" width="800px" :close-on-click-modal="false" draggable>
             <div style="margin: 0 20px">
                 <div class="hint-message">
@@ -141,7 +148,7 @@
                     </el-text>
                 </div>
                 <el-table :data="deleteFrom" style="width: 100%; margin-bottom: 20px">
-                    <el-table-column prop="access" label="密钥ID" />
+                    <el-table-column prop="access" label="凭据" />
                     <el-table-column prop="description" label="描述" show-overflow-tooltip />
                     <el-table-column prop="created_at" label="创建时间">
                         <template #default="scope">
@@ -149,11 +156,9 @@
                         </template>
                     </el-table-column>
                 </el-table>
-                <div style="display: flex; justify-content: flex-end">
-                    <el-form-item size="small">
-                        <el-button @click="deleteDialogVisible = false">取消</el-button>
-                        <el-button type="primary" :loading="deleteButtonLoading" @click="onSubmitDeleteCredential"> 确定 </el-button>
-                    </el-form-item>
+                <div class="dialog-footer">
+                    <el-button style="width: 120px" @click="deleteDialogVisible = false">取消</el-button>
+                    <el-button style="width: 120px" type="primary" :loading="deleteButtonLoading" @click="onSubmitDeleteCredential">确定</el-button>
                 </div>
             </div>
         </el-dialog>
@@ -161,7 +166,7 @@
 </template>
 
 <script>
-import { RemoveFilled, WarningFilled, SuccessFilled } from "@element-plus/icons-vue";
+import { RemoveFilled, WarningFilled, SuccessFilled, DocumentCopy } from "@element-plus/icons-vue";
 import { withDelay } from "../../utils/common.js";
 import { msgcon } from "../../utils/message.js";
 import { formatTime } from "../../utils/date.js";
@@ -179,31 +184,36 @@ export default {
         WarningFilled,
         RemoveFilled,
         SuccessFilled,
+        DocumentCopy,
     },
     data() {
         return {
             quota: 0,
             tableData: [],
             loading: true,
-            // 编辑
+            // Edit
             editDialogVisible: false,
             editForm: {
+                id: "",
                 access: "",
-                created_at: "",
+                create_time: "",
                 description: "",
             },
             editButtonLoading: false,
-            // 创建
+            editSubmitFlag: 1, // 1=submittable, 0=submitting
+            // Create
             buttonDisable: true,
             createDialogVisible: false,
             createForm: { description: "" },
             createButtonLoading: false,
-            // 删除
+            createSubmitFlag: 1, // 1=submittable, 0=submitting
+            // Delete
             deleteDialogVisible: false,
             deleteFrom: [],
             deleteButtonLoading: false,
-            // 保存
-            SaveCredentia: {
+            deleteSubmitFlag: 1, // 1=submittable, 0=submitting
+            // Save
+            SaveCredential: {
                 DialogVisible: false,
                 Data: null,
                 hintText: "密钥信息只展示一次，请复制并妥善保存。",
@@ -214,13 +224,55 @@ export default {
     },
     methods: {
         handleClickCode() {
-            this.SaveCredentia.showFullCode = true;
+            this.SaveCredential.showFullCode = true;
         },
 
-        // 时间格式化精简
+        // ------------------------- Copy text -------------------------
+        async copyText(text) {
+            if (navigator.clipboard && window.isSecureContext) {
+                await navigator.clipboard.writeText(text);
+            } else {
+                this.fallbackCopy(text);
+            }
+        },
+
+        // Fallback copy: workaround for HTTP intranet environments (execCommand is deprecated but has no replacement yet)
+        fallbackCopy(text) {
+            const ta = document.createElement("textarea");
+            ta.value = text;
+            ta.style.position = "fixed";
+            ta.style.opacity = "0";
+            document.body.appendChild(ta);
+            ta.select();
+            // @ts-ignore execCommand is deprecated, kept as a fallback for HTTP environments
+            const ok = document.execCommand("copy");
+            document.body.removeChild(ta);
+            if (!ok) {
+                throw new Error("copy failed");
+            }
+        },
+
+        // Copy credential
+        async onCopyCredential() {
+            const raw = this.SaveCredential.Data;
+            if (!raw) {
+                this.$message.warning(msgcon("没有可复制的内容"));
+                return;
+            }
+            // Support both string and object data shapes
+            const text = typeof raw === "string" ? raw : JSON.stringify(raw, null, 2);
+            try {
+                await this.copyText(text);
+                this.$message.success(msgcon("复制成功"));
+            } catch {
+                this.$message.error(msgcon("复制失败"));
+            }
+        },
+
+        // Simplified date formatting
         formatDate: formatTime,
 
-        /** 获取凭据列表 */
+        // Fetch credential list
         async loadGetCredential() {
             this.loading = true;
             try {
@@ -233,14 +285,15 @@ export default {
             }
         },
 
-        /** 删除凭据 */
-        async loadDeleteCredential(access) {
+        // Delete credential
+        async loadDeleteCredential(cid) {
+            this.deleteButtonLoading = true;
             try {
-                const data = { credential: { access } };
-                await DeleteCredential({ uid: this.vdata.id }, data);
+                await withDelay(() => DeleteCredential({ uid: this.vdata.id, cid }));
                 this.deleteDialogVisible = false;
                 this.$message.success(msgcon("删除成功"));
             } catch (err) {
+                this.deleteSubmitFlag = 1;
                 const msg = err.data?.metadata?.message || "未知错误";
                 this.$message.error(msgcon(`删除失败：${msg}`));
             } finally {
@@ -249,14 +302,15 @@ export default {
             }
         },
 
-        /** 编辑凭据 */
-        async loadEditCredential(data) {
+        // Edit credential
+        async loadEditCredential(cid, data) {
             this.editButtonLoading = true;
             try {
-                await EditCredential({ uid: this.vdata.id }, data);
+                await withDelay(() => EditCredential({ uid: this.vdata.id, cid }, data));
                 this.editDialogVisible = false;
                 this.$message.success(msgcon("操作成功"));
             } catch (err) {
+                this.editSubmitFlag = 1;
                 const msg = err.data?.metadata?.message || "操作失败";
                 this.$message.error(msgcon(`操作失败：${msg}`));
             } finally {
@@ -265,17 +319,19 @@ export default {
             }
         },
 
-        /** 创建凭据 */
+        // Create credential
         async loadCreateCredential(data) {
             this.createButtonLoading = true;
             try {
-                const res = await CreateCredential({ uid: this.vdata.id }, data);
+                const res = await withDelay(() => CreateCredential({ uid: this.vdata.id }, data));
                 this.createDialogVisible = false;
                 this.$message.success(msgcon("创建成功"));
                 this.createForm.description = "";
-                this.SaveCredentia.Data = res.payload;
-                this.SaveCredentia.DialogVisible = true;
+                this.SaveCredential.Data = res.payload;
+                this.SaveCredential.showFullCode = false;
+                this.SaveCredential.DialogVisible = true;
             } catch (err) {
+                this.createSubmitFlag = 1;
                 const msg = err.data?.metadata?.message || "创建失败";
                 this.$message.error(msgcon(`创建失败：${msg}`));
             } finally {
@@ -284,63 +340,70 @@ export default {
             }
         },
 
-        /** 刷新 */
+        // Refresh
         onRefresh() {
             this.loadGetCredential();
         },
 
-        /** 编辑 */
+        // Edit
         onEditCredential(val) {
             this.editForm = { ...val };
+            this.editSubmitFlag = 1;
             this.editDialogVisible = true;
         },
 
-        /** 提交编辑 */
+        // Submit edit
         onSubmitEditCredential() {
+            if (this.editSubmitFlag === 0) return;
+            this.editSubmitFlag = 0;
             const data = {
                 credential: {
-                    access: this.editForm.access,
                     description: this.editForm.description,
                 },
             };
-            this.loadEditCredential(data);
+            this.loadEditCredential(this.editForm.id, data);
         },
 
-        /** 打开创建 */
+        // Open create
         onOpenCreateCredential() {
-            this.SaveCredentia.showFullCode = false;
+            this.SaveCredential.showFullCode = false;
+            this.createSubmitFlag = 1;
             this.createDialogVisible = true;
         },
 
-        /** 提交创建 */
+        // Submit create
         onSubmitCreateCredential() {
+            if (this.createSubmitFlag === 0) return;
+            this.createSubmitFlag = 0;
             const data = {
                 credential: { description: this.createForm.description },
             };
             this.loadCreateCredential(data);
         },
 
-        /** 切换状态 */
+        // Toggle status
         onSwitchStatus(val) {
+            this.$message.success(msgcon("正在处理，请稍后..."));
             const data = {
                 credential: {
-                    access: val.access,
                     status: val.status === "active" ? "inactive" : "active",
                 },
             };
-            this.loadEditCredential(data);
+            this.loadEditCredential(val.id, data);
         },
 
-        /** 删除凭据 */
+        // Delete credential
         onDeleteCredential(val) {
             this.deleteFrom = [val];
+            this.deleteSubmitFlag = 1;
             this.deleteDialogVisible = true;
         },
 
-        /** 提交删除 */
+        // Submit delete
         onSubmitDeleteCredential() {
-            this.deleteButtonLoading = true;
-            this.loadDeleteCredential(this.deleteFrom[0].access);
+            if (this.deleteSubmitFlag === 0) return;
+            this.deleteSubmitFlag = 0;
+            this.loadDeleteCredential(this.deleteFrom[0].id);
         },
     },
     created() {
@@ -363,30 +426,44 @@ export default {
     align-items: center;
 }
 
+.save-credential-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+
+    .hint-message {
+        flex: 1;
+        margin-bottom: 0;
+        margin-right: 10px;
+    }
+}
+
 .codepre {
     box-sizing: border-box;
     white-space: pre-wrap;
     word-wrap: break-word;
+    word-break: break-all;
     overflow: auto;
     font-family: "Menlo", "Monaco", "Consolas", "Courier New", monospace;
     font-size: 13px;
     padding: 1px;
     margin: 0;
     line-height: 1.2;
-    color: #333;
+    color: #333333;
     border-radius: 4px;
-    background: #f5f5f5;
+    background-color: #f5f5f5;
 }
 
 .code-container {
     position: relative;
-    max-height: 300px;
+    max-height: 350px;
     overflow: auto;
     margin-top: 10px;
     border: 1px solid #ebeef5;
     border-radius: 4px;
     padding: 10px;
-    background: #f5f5f5;
+    background-color: #f5f5f5;
 }
 
 .overlay {
@@ -419,6 +496,7 @@ export default {
     background: rgba(255, 255, 255, 0.7);
     border-radius: 20px;
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+    transition: all 0.3s ease;
 }
 
 .access-text {
