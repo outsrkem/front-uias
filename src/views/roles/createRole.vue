@@ -2,10 +2,10 @@
     <el-card class="box-card">
         <template #header>
             <div class="card-header">
-                <span>创建角色</span>
+                <div class="header-title">创建角色</div>
             </div>
         </template>
-        <el-form :model="roleForm" :rules="fromRules" ref="role-from" style="max-width: 700px" label-width="auto" label-position="Right">
+        <el-form :model="roleForm" :rules="fromRules" ref="role-from" style="max-width: 700px" label-width="auto">
             <el-form-item label="角色名称" prop="name" label-width="100px">
                 <el-input v-model="roleForm.name" placeholder="请输入角色名称" />
             </el-form-item>
@@ -13,18 +13,18 @@
                 <el-input v-model="roleForm.description" type="textarea" maxlength="128" show-word-limit placeholder="请输入角色描述" />
             </el-form-item>
         </el-form>
-        <div class="end-container end-width">
-            <div style="margin-right: 20px">
-                <el-button size="small" @click="onCountermand">取消</el-button>
-                <el-button size="small" type="primary" @click="onCreateRoles">创建</el-button>
-            </div>
+        <div class="end-container">
+            <el-space>
+                <el-button style="width: 120px" @click="onCountermand">取消</el-button>
+                <el-button style="width: 120px" type="primary" :loading="submitLoading" @click="onCreateRoles">创建</el-button>
+            </el-space>
         </div>
     </el-card>
 </template>
 
 <script>
 import { withDelay } from "../../utils/common.js";
-import { msgcon } from "../../utils/message.js";
+import { msg } from "../../utils/message.ts";
 import { CreateRoles } from "../../api/index.js";
 export default {
     name: "CreateRoleIndex",
@@ -40,13 +40,18 @@ export default {
                     { min: 1, max: 64, message: "长度为1到64个字符", trigger: ["blur", "change"] },
                 ],
             },
+            // Submit protection
+            submitLoading: false,
+            submitFlag: 1, // 1=submittable, 0=submitting
         };
     },
     methods: {
         onCreateRoles() {
+            if (this.submitFlag === 0) return;
+            this.submitFlag = 0;
             this.$refs["role-from"].validate((valid) => {
                 if (!valid) {
-                    // 如果表单验证失败，停止请求提交
+                    this.submitFlag = 1;
                     return;
                 }
                 let data = { role: this.roleForm };
@@ -57,14 +62,18 @@ export default {
             this.$router.push({ path: "/roles" });
         },
         loadCreateRoles: function (data) {
+            this.submitLoading = true;
             withDelay(() => CreateRoles(data))
                 .then(() => {
-                    this.$message.success(msgcon("创建角色成功"));
+                    msg.success("创建角色成功");
                     this.onCountermand();
                 })
                 .catch((err) => {
-                    let msg = err.data.metadata.message;
-                    this.$message.error(msgcon("操作失败 " + msg));
+                    msg.error(err?.message);
+                })
+                .finally(() => {
+                    this.submitLoading = false;
+                    this.submitFlag = 1;
                 });
         },
     },
@@ -73,7 +82,6 @@ export default {
 
 <style scoped lang="less">
 .end-container {
-    width: 100%;
     margin-left: 100px;
 }
 </style>

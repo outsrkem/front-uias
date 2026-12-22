@@ -3,14 +3,12 @@
         <el-card>
             <template #header>
                 <div class="my_refresh">
-                    <el-row>
+                    <div>
                         <span>系统配置</span>
-                    </el-row>
-                    <el-row>
-                        <el-button size="small" type="primary" :icon="Refresh" @click="onRefresh()" style="margin-left: 10px" :loading="loading.button">
-                            刷新
-                        </el-button>
-                    </el-row>
+                    </div>
+                    <div>
+                        <el-button type="primary" :icon="Refresh" @click="onRefresh()" :loading="loading.button"> 刷新 </el-button>
+                    </div>
                 </div>
             </template>
             <div style="min-height: 170px" v-loading="loading.data">
@@ -48,12 +46,13 @@
 </template>
 
 <script>
-import { Refresh } from "@element-plus/icons-vue";
-import { msgcon } from "@/utils/message.js";
-import { SelectRules, UpdateRules } from "@/api/index.js";
+import { Refresh, QuestionFilled } from "@element-plus/icons-vue";
+import { msg } from "../../utils/message.ts";
+import { SelectRules, UpdateRules } from "../../api/index.js";
 import { withDelay } from "../../utils/common.js";
 export default {
     name: "RulesIndex",
+    components: { QuestionFilled },
     setup() {
         return {
             Refresh,
@@ -85,12 +84,11 @@ export default {
             // 更新请求
             UpdateRules(data)
                 .then(() => {
-                    this.$message.success(msgcon("更新成功"));
+                    msg.success("更新成功");
                     this.onRefresh();
                 })
                 .catch((err) => {
-                    let msg = err.data.metadata.message;
-                    this.$message.error(msgcon("更新失败 " + msg));
+                    msg.error(err?.message);
                     this.onRefresh();
                 });
         },

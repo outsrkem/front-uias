@@ -2,7 +2,7 @@
     <el-card style="margin-bottom: 20px">
         <template #header>
             <div class="card-header">
-                <span>角色添加策略</span>
+                <div class="header-title">角色添加策略</div>
             </div>
         </template>
         <div>
@@ -23,8 +23,8 @@
                 <Pagination :pageTotal="pageTotal" :pageSize="pageSize" @CurrentChange="onCurrentChange" @SizeChange="onSizeChange" />
             </div>
             <div>
-                <el-button size="small" type="primary" @click="onCance">取消</el-button>
-                <el-button size="small" type="primary" @click="onSubmit">确定</el-button>
+                <el-button style="width: 120px" @click="onCance">取消</el-button>
+                <el-button style="width: 120px" type="primary" :loading="submitLoading" @click="onSubmit">确定</el-button>
             </div>
         </div>
     </el-card>
@@ -32,11 +32,12 @@
 
 <script>
 import { withDelay } from "../../utils/common.js";
-import Pagination from "@/components/pagination/pagination";
+import Pagination from "../../components/pagination/pagination.vue";
 import { convertToLimitOffset } from "../../utils/common.js";
-import { formatTime } from "@/utils/date.js";
-import { msgcon } from "@/utils/message.js";
-import { GetPolicies, RoleBindingPolicies } from "@/api/index.js";
+import { formatTime } from "../../utils/date.js";
+import { msg } from "../../utils/message.ts";
+import { GetPolicies, RoleBindingPolicies } from "../../api/index.js";
+
 export default {
     name: "AddPoliciesIndex",
     components: { Pagination },
@@ -49,6 +50,9 @@ export default {
             pageTotal: 0,
             pageSize: 10,
             page: 1,
+            // Submit protection
+            submitLoading: false,
+            submitFlag: 1, // 1=submittable, 0=submitting
         };
     },
     methods: {
@@ -80,6 +84,8 @@ export default {
             this.$router.push({ path: "/roles/edit", query: { rid: role_id, pane: "second" } });
         },
         onSubmit() {
+            if (this.submitFlag === 0) return;
+            this.submitFlag = 0;
             this.loadRoleBindingPolicies(this.ChoosingRole, this.bindPolicies);
         },
         loadGetPolicies: function (page_size, page) {
@@ -90,24 +96,29 @@ export default {
                     this.allPolicies = res.payload.items;
                     this.pageTotal = res.payload.page_info.total;
                 })
+                .catch((err) => {
+                    msg.error(err?.message);
+                })
                 .finally(() => {
                     this.loading = false;
                 });
         },
         loadRoleBindingPolicies: function (roles_id, policies_id) {
+            this.submitLoading = true;
             this.loading = true;
             const data = { roles: roles_id, policies: policies_id };
             withDelay(() => RoleBindingPolicies(data))
                 .then(() => {
-                    this.$message.success(msgcon("授权成功 "));
+                    msg.success("操作成功 ");
                     this.onCance();
                 })
                 .catch((err) => {
-                    let msg = err.response.data.meta_info.res_msg;
-                    this.$message.warning(msgcon(msg));
+                    msg.error(err?.message);
                 })
                 .finally(() => {
                     this.loading = false;
+                    this.submitLoading = false;
+                    this.submitFlag = 1;
                 });
         },
     },
@@ -117,5 +128,3 @@ export default {
     },
 };
 </script>
-
-<style scoped lang="less"></style>

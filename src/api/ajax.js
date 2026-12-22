@@ -1,4 +1,6 @@
-import request from "@/utils/request.js";
+// src/api/ajax.js
+
+import request from "../utils/request.js";
 
 /**
  * 请求函数模块 ajax 封装

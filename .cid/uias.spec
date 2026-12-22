@@ -1,7 +1,5 @@
 %{!?_version:  %define _version 0.0.1}
 %{!?_release:  %define _release 1}
-%{!?_packager: %define _packager Your Name}
-%{!?_email:    %define _email    your.email@company.com}
 
 Name:           uias
 Version:        %{_version}

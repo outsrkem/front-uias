@@ -11,20 +11,9 @@
             <el-button link type="primary" :disabled="!vmodel.editable" @click="onChangeEmail()">修改</el-button>
         </div>
         <div class="line-row">
-            <el-text class="title">VMFA设备</el-text>
-            <span v-if="vmodel.vmfa === true">
-                <el-text class="value">已绑定</el-text>
-            </span>
-            <span v-else>
-                <div class="value">
-                    <div class="icon">
-                        <el-text>
-                            <el-icon style="color: #ffb700; padding-right: 5px"><WarningFilled /></el-icon>
-                            <span>未绑定</span>
-                        </el-text>
-                    </div>
-                </div>
-            </span>
+            <el-text class="title">登录密码</el-text>
+            <el-text class="value">****************</el-text>
+            <el-button link type="primary" :disabled="!vmodel.editable" @click="onChangePwd()">修改</el-button>
         </div>
         <div class="line-row">
             <el-text class="title">登陆保护</el-text>
@@ -43,10 +32,22 @@
             </span>
             <el-button link type="primary" :disabled="!vmodel.editable" @click="onChangeSip()">修改</el-button>
         </div>
+
         <div class="line-row">
-            <el-text class="title">登录密码</el-text>
-            <el-text class="value">****************</el-text>
-            <el-button link type="primary" :disabled="!vmodel.editable" @click="onChangePwd()">修改</el-button>
+            <el-text class="title">虚拟MFA</el-text>
+            <span v-if="vmodel.vmfa === true">
+                <el-text class="value">已绑定</el-text>
+            </span>
+            <span v-else>
+                <div class="value">
+                    <div class="icon">
+                        <el-text>
+                            <el-icon style="color: #ffb700; padding-right: 5px"><WarningFilled /></el-icon>
+                            <span>未绑定</span>
+                        </el-text>
+                    </div>
+                </div>
+            </span>
         </div>
     </div>
 
@@ -59,8 +60,8 @@
                 <el-input v-model="inputdata.value" />
             </el-form-item>
             <div style="display: flex; justify-content: flex-end">
-                <el-button style="width: 100px" @click="onCanceInputDialog()">取消</el-button>
-                <el-button style="width: 100px" type="primary" @click="onSubmit()">确认</el-button>
+                <el-button style="width: 120px" @click="onCanceInputDialog()">取消</el-button>
+                <el-button style="width: 120px" type="primary" :loading="submitLoading" @click="onSubmit()">确认</el-button>
             </div>
         </el-form>
     </el-dialog>
@@ -74,14 +75,16 @@
         </div>
         <br />
         <div style="display: flex; justify-content: flex-end">
-            <el-button style="width: 100px" @click="onCanceRadioDialog()">取消</el-button>
-            <el-button style="width: 100px" type="primary" @click="onSubmit()">确认</el-button>
+            <el-button style="width: 120px" @click="onCanceRadioDialog()">取消</el-button>
+            <el-button style="width: 120px" type="primary" :loading="submitLoading" @click="onSubmit()">确认</el-button>
         </div>
     </el-dialog>
 </template>
 
 <script>
-import { msgcon } from "../../utils/message.js";
+import { WarningFilled } from "@element-plus/icons-vue";
+import { msg } from "../../utils/message.ts";
+import { withDelay } from "../../utils/common.js";
 import { EditAccount } from "../../api/index.js";
 
 export default {
@@ -92,6 +95,10 @@ export default {
             default: () => ({}),
             required: true,
         },
+    },
+    emits: ["updated"],
+    components: {
+        WarningFilled,
     },
     data() {
         return {
@@ -113,6 +120,9 @@ export default {
                 value: "ON",
             },
             flag: "",
+            // Submit protection
+            submitLoading: false,
+            submitFlag: 1, // 1=submittable, 0=submitting
         };
     },
     methods: {
@@ -127,6 +137,7 @@ export default {
             };
             this.inputdata.value = "";
             this.flag = "";
+            this.submitFlag = 1;
         },
 
         /** Close radio dialog and reset all state */
@@ -134,10 +145,14 @@ export default {
             this.radioDialog.visible = false;
             this.radiodata.value = "";
             this.flag = "";
+            this.submitFlag = 1;
         },
 
         /** Submit form data to update user info */
         async onSubmit() {
+            if (this.submitFlag === 0) return;
+            this.submitFlag = 0;
+            this.submitLoading = true;
             try {
                 const dataMap = {
                     mobile: { mobile: this.inputdata.value },
@@ -147,16 +162,24 @@ export default {
                 };
 
                 const data = dataMap[this.flag];
-                if (!data) return;
+                if (!data) {
+                    this.submitFlag = 1;
+                    return;
+                }
 
-                await EditAccount({ user_id: this.vmodel.id }, { accountInfo: data });
+                await withDelay(() => EditAccount({ user_id: this.vmodel.id }, { accountInfo: data }));
 
-                this.$message.success(msgcon("操作成功"));
+                msg.success("操作成功");
                 this.inputDialog.visible = false;
                 this.radioDialog.visible = false;
+                this.submitFlag = 1;
+                // 通知父组件刷新
+                this.$emit("updated");
             } catch (err) {
-                const msg = err.data?.metadata?.message || "操作失败";
-                this.$message.error(msgcon(msg));
+                this.submitFlag = 1;
+                msg.error(err?.message);
+            } finally {
+                this.submitLoading = false;
             }
         },
 
@@ -171,6 +194,7 @@ export default {
             };
             this.inputdata.value = "";
             this.flag = "mobile";
+            this.submitFlag = 1;
         },
 
         /** Open dialog to edit email */
@@ -184,6 +208,7 @@ export default {
             };
             this.inputdata.value = "";
             this.flag = "email";
+            this.submitFlag = 1;
         },
 
         /** Open dialog to edit password */
@@ -196,6 +221,7 @@ export default {
             };
             this.inputdata.value = "";
             this.flag = "password";
+            this.submitFlag = 1;
         },
 
         /** Open dialog to edit login protection status */
@@ -203,6 +229,7 @@ export default {
             this.radioDialog.visible = true;
             this.radiodata.value = this.vmodel.sip;
             this.flag = "sip";
+            this.submitFlag = 1;
         },
     },
 };

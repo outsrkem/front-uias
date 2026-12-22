@@ -3,13 +3,13 @@
         <el-card class="box-card">
             <template #header>
                 <div class="my_refresh">
-                    <el-row>
+                    <div>
                         <span>角色管理</span>
-                    </el-row>
-                    <el-row>
-                        <el-button size="small" type="primary" style="margin-left: 10px" @click="onCreateRole()">新建角色</el-button>
-                        <el-button size="small" type="primary" :icon="Refresh" @click="onRefresh" :loading="loading" style="margin-left: 10px">刷新</el-button>
-                    </el-row>
+                    </div>
+                    <el-space>
+                        <el-button type="success" @click="onCreateRole()">新建角色</el-button>
+                        <el-button type="primary" :icon="Refresh" @click="onRefresh" :loading="loading">刷新</el-button>
+                    </el-space>
                 </div>
             </template>
             <MyTable :data="tableData" :columns="columns" v-loading="loading">
@@ -20,8 +20,10 @@
                     {{ formatDate(row.create_time) }}
                 </template>
                 <template #action="{ row }">
-                    <el-button link type="primary" :disabled="!row.editable" @click="onEditRoleInfo(row)">编辑</el-button>
-                    <el-button link type="primary" :disabled="!row.deletable" @click="onDeleteRole(row)">删除</el-button>
+                    <el-space>
+                        <el-button link type="primary" :disabled="!row.editable" @click="onEditRoleInfo(row)">编辑</el-button>
+                        <el-button link type="primary" :disabled="!row.deletable" @click="onDeleteRole(row)">删除</el-button>
+                    </el-space>
                 </template>
             </MyTable>
 
@@ -42,10 +44,10 @@
                 </el-form>
 
                 <div style="display: flex; justify-content: flex-end; align-items: center">
-                    <el-form-item size="small">
-                        <el-button @click="openEdirRole = false">取消</el-button>
-                        <el-button type="primary" @click="onSubmitEditRoleInfo">确定</el-button>
-                    </el-form-item>
+                    <el-space>
+                        <el-button style="width: 120px" @click="openEdirRole = false">取消</el-button>
+                        <el-button style="width: 120px" type="primary" :loading="editButtonLoading" @click="onSubmitEditRoleInfo"> 确定 </el-button>
+                    </el-space>
                 </div>
             </div>
         </el-dialog>
@@ -57,11 +59,11 @@
 <script>
 import { Refresh } from "@element-plus/icons-vue";
 import MyTable from "../../components/MyTable/MyTable.vue";
-import Pagination from "../../components/pagination/pagination";
+import Pagination from "../../components/pagination/pagination.vue";
 import DeleteRole from "./deleteRole.vue";
 import { formatTime } from "../../utils/date.js";
 import { withDelay, convertToLimitOffset } from "../../utils/common.js";
-import { msgcon } from "../../utils/message.js";
+import { msg } from "../../utils/message.ts";
 import { GetRoles, EditRole } from "../../api/index.js";
 
 export default {
@@ -98,6 +100,9 @@ export default {
             delRole: {
                 data: [],
             },
+            // Edit submit protection
+            editButtonLoading: false,
+            editSubmitFlag: 1, // 1=submittable, 0=submitting
             // MyTable 列配置
             columns: [
                 { label: "角色名称", slot: "name" },
@@ -118,22 +123,27 @@ export default {
                 this.loading = false;
                 this.pageTotal = res.payload.page_info.total;
             } catch (err) {
+                msg.error(err?.message);
                 this.tableData = [];
                 this.loading = false;
             }
         },
         // 编辑角色请求
         loadEditRole: function (paths, data) {
+            this.editButtonLoading = true;
             EditRole(paths, data)
                 .then(() => {
                     this.onRefresh();
                     this.openEdirRole = false;
-                    this.$message.success(msgcon("修改角色成功"));
+                    msg.success("修改角色成功");
                 })
                 .catch((err) => {
-                    let msg = err.data.metadata.message;
-                    this.$message.error(msgcon("操作失败 " + msg));
+                    msg.error(err?.message);
                     this.onRefresh();
+                })
+                .finally(() => {
+                    this.editButtonLoading = false;
+                    this.editSubmitFlag = 1;
                 });
         },
 
@@ -172,16 +182,20 @@ export default {
             this.editRoleId = val.id;
             this.roleInfo.name = val.name;
             this.roleInfo.description = val.description;
+            this.editSubmitFlag = 1;
             this.openEdirRole = true;
         },
         // 提交修改
         onSubmitEditRoleInfo() {
+            if (this.editSubmitFlag === 0) return;
+            this.editSubmitFlag = 0;
             const paths = { role_id: this.editRoleId };
             let data = {
                 role: this.roleInfo,
             };
             this.$refs["role-from"].validate((valid) => {
                 if (!valid) {
+                    this.editSubmitFlag = 1;
                     return; // 如果表单验证失败，停止请求提交
                 }
                 this.loadEditRole(paths, data);

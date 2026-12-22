@@ -13,32 +13,31 @@ jobs:
         runs-on: ubuntu-latest
         steps:
             - name: "Checkout repository"
-              uses: actions/checkout@v4.1.1
+              uses: actions/checkout@v6
 
             - name: Setup Node.js
-              uses: actions/setup-node@v4
+              uses: actions/setup-node@v6
               with:
-                  node-version: "20.x"
+                  node-version: "24.x"
 
+            # Extract version and release number from branch name (build/1.0.000-rc.2 → 1.0.000 + rc.2)
             - name: Get version and release from branch
               id: get_version
               run: |
                   BRANCH_NAME=${GITHUB_REF#refs/heads/}
                   TMP=${BRANCH_NAME#build/}
-                  if [[ "$TMP" == *-* ]]; then
-                    VERSION=${TMP%-*}
-                    RELEASE=${TMP#*-}
-                  else
-                    VERSION=$TMP
-                    RELEASE=1
-                  fi
+                  VERSION=${TMP%-*}
+                  RELEASE=${TMP#*-}
                   echo "VERSION=$VERSION" >> $GITHUB_OUTPUT
                   echo "RELEASE=$RELEASE" >> $GITHUB_OUTPUT
+                  echo "FULL_VERSION=$TMP" >> $GITHUB_OUTPUT
 
             - name: Install dependencies
               run: npm install
 
             - name: Build project
+              env:
+                  APP_VERSION: ${{ steps.get_version.outputs.FULL_VERSION }}
               run: npm run build
 
             - name: Pack tar.gz
@@ -46,9 +45,10 @@ jobs:
                   product="${{ env.NAME }}-${{ steps.get_version.outputs.VERSION }}"
                   tar zcvf "${product}.tar.gz" --transform "s/^dist/${product}/" dist
 
-            - name: build rpm package
+            # Build RPM with Docker & rpmbuild correctly
+            - name: Build RPM package with rpmbuild
               env:
-                  RPMSPEC: uias.spec
+                  RPMSPEC: ${{ env.NAME }}.spec
                   RPMBUILDBIMG: outsrkem/rpmbuild:4.14.3-rocky8
                   TARNAME: ${{ env.NAME }}-${{ steps.get_version.outputs.VERSION }}.tar.gz
                   TAG_VERSION: ${{ steps.get_version.outputs.VERSION }}
@@ -64,13 +64,13 @@ jobs:
                   )
 
                   docker run -i --rm \
-                    -v "$(pwd)/.cid/${RPMSPEC}:/root/rpmbuild/SPECS/rpm.spec" \
+                    -v "$(pwd)/.cid/${RPMSPEC}:/root/rpmbuild/SPECS/rpm.spec:ro" \
                     -v "$(pwd)/${TARNAME}:/root/rpmbuild/SOURCES/${TARNAME}" \
                     -v "$(pwd)/rpms:/root/rpmbuild/RPMS" \
                     -w /root/rpmbuild ${RPMBUILDBIMG} \
                     bash -c 'rpmbuild "$@"' _ "${ARGS[@]}"
 
-            - name: Upload to HuaweiCloud OBS
+            - name: Upload
               env:
                   AK: ${{ secrets.HW_ACCESS_KEY_ID }}
                   SK: ${{ secrets.HW_SECRET_ACCESS_KEY }}
@@ -85,7 +85,7 @@ jobs:
 
                   ./obsutil/obsutil config -i="$AK" -k="$SK" -e="$OBS_ENDPOINT"
 
-                  find . -type f -name "uias-*.rpm" | while read file; do
+                  find . -type f -name "${{ env.NAME }}-*.rpm" | while read file; do
                     echo "Uploading RPM: $file"
                     ./obsutil/obsutil cp "$file" $OBS_BUCKET/${{ env.NAME }}/
                   done

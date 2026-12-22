@@ -3,14 +3,16 @@
     <el-card class="box-card">
         <template #header>
             <div class="card-header">
-                <span>新建策略</span>
+                <div class="header-title">新建策略</div>
             </div>
         </template>
-        <PolicyForm ref="policyForm" :showOperationButtons="true" />
-        <div class="end-container end-width">
+        <PolicyForm ref="policyForm" :showOperationButtons="true" :defaultExpand="true" />
+        <div class="end-container">
             <div style="margin-right: 20px">
-                <el-button size="default" style="width: 100px" @click="onCancel">取消</el-button>
-                <el-button size="default" style="width: 100px" type="primary" @click="onCreatePolicy" :loading="createLoading"> 创建策略 </el-button>
+                <el-space>
+                    <el-button style="width: 120px" @click="onCancel">取消</el-button>
+                    <el-button style="width: 120px" type="primary" @click="onCreatePolicy" :loading="createLoading"> 创建策略 </el-button>
+                </el-space>
             </div>
         </div>
     </el-card>
@@ -18,7 +20,7 @@
 
 <script>
 import PolicyForm from "./PolicyBaseForm.vue";
-import { msgcon } from "../../utils/message.js";
+import { msg } from "../../utils/message.ts";
 import { withDelay } from "../../utils/common.js";
 import { CreatePolicy } from "../../api/index.js";
 
@@ -28,15 +30,20 @@ export default {
         return {
             formData: null,
             createLoading: false,
+            createSubmitFlag: 1,
         };
     },
     methods: {
         async onCreatePolicy() {
-            // 调用子组件的验证方法
-            const isValid = await this.$refs.policyForm.validate();
-            if (!isValid) return;
+            if (this.createSubmitFlag === 0) return;
+            this.createSubmitFlag = 0;
 
-            // 主动获取最新表单数据
+            const isValid = await this.$refs.policyForm.validate();
+            if (!isValid) {
+                this.createSubmitFlag = 1;
+                return;
+            }
+
             this.formData = this.$refs.policyForm.getFormData();
 
             this.createLoading = true;
@@ -49,12 +56,13 @@ export default {
                     },
                 };
                 await withDelay(() => CreatePolicy(data));
-                this.$message.success(msgcon("创建成功"));
+                msg.success("创建成功");
                 this.$router.push({ name: "policies" });
             } catch (err) {
-                this.$message.error(msgcon("创建失败"));
+                msg.error(err?.message);
             } finally {
                 this.createLoading = false;
+                this.createSubmitFlag = 1;
             }
         },
         onCancel() {
@@ -66,10 +74,6 @@ export default {
 
 <style scoped>
 .end-container {
-    width: 100%;
     margin-left: 100px;
-}
-.end-width {
-    max-width: 80%;
 }
 </style>

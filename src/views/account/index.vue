@@ -5,20 +5,18 @@
                 <div class="my_refresh">
                     <el-row>
                         <span>用户管理</span>
-                        <span style="padding: 0 5px" />
                     </el-row>
                     <el-row>
-                        <el-input
-                            size="small"
-                            v-model="searchAccountQuery"
-                            style="width: 400px"
-                            placeholder="按账号名称搜索（默认当前页搜索，回车进行远程搜索）"
-                            clearable
-                            @change="onSearch" />
-                        <el-button size="small" type="primary" style="margin-left: 10px" @click="onCreateUser"> 创建用户 </el-button>
-                        <el-button size="small" type="primary" :icon="Refresh" :loading="loading" style="margin-left: 10px" @click="onRefresh">
-                            刷新
-                        </el-button>
+                        <el-space>
+                            <el-input
+                                v-model="searchAccountQuery"
+                                style="width: 400px"
+                                placeholder="按账号名称搜索（默认当前页搜索，回车进行远程搜索）"
+                                clearable
+                                @change="onSearch" />
+                            <el-button type="success" @click="onCreateUser">创建用户</el-button>
+                            <el-button type="primary" :icon="Refresh" :loading="loading" @click="onRefresh">刷新</el-button>
+                        </el-space>
                     </el-row>
                 </div>
             </template>
@@ -31,16 +29,12 @@
                 </template>
 
                 <template #status="{ row }">
-                    <div class="icon" v-if="row.enabled">
-                        <el-icon class="table-icon-line table-icon-enabled">
-                            <SuccessFilled />
-                        </el-icon>
+                    <div class="status" v-if="row.enabled">
+                        <SvgIcon name="SuccessFilled" class="table-icon-enabled" style="padding-right: 5px" />
                         <span>启用</span>
                     </div>
                     <div class="icon" v-else>
-                        <el-icon class="table-icon-line table-icon-disabled">
-                            <RemoveFilled />
-                        </el-icon>
+                        <SvgIcon name="RemoveFilled" class="table-icon-disabled" style="padding-right: 5px" />
                         <span>禁用</span>
                     </div>
                 </template>
@@ -54,8 +48,10 @@
                 </template>
 
                 <template #action="{ row }">
-                    <el-button link type="primary" :disabled="!row.editable" @click="onEditUserInfo(row)"> 编辑 </el-button>
-                    <el-button link type="primary" :disabled="!row.deletable" @click="onDeleteAccount(row)"> 删除 </el-button>
+                    <el-space>
+                        <el-button link type="primary" :disabled="!row.editable" @click="onEditUserInfo(row)"> 编辑 </el-button>
+                        <el-button link type="primary" :disabled="!row.deletable" @click="onDeleteAccount(row)"> 删除 </el-button>
+                    </el-space>
                 </template>
             </MyTable>
 
@@ -88,10 +84,10 @@
                 </el-form>
 
                 <div style="display: flex; justify-content: flex-end; align-items: center">
-                    <el-form-item size="small">
-                        <el-button @click="openEditUser = false">取消</el-button>
-                        <el-button type="primary" @click="onSubmitEditUserInfo"> 确定 </el-button>
-                    </el-form-item>
+                    <el-space>
+                        <el-button style="width: 120px" @click="openEditUser = false">取消</el-button>
+                        <el-button style="width: 120px" type="primary" :loading="editButtonLoading" @click="onSubmitEditUserInfo"> 确定 </el-button>
+                    </el-space>
                 </div>
             </div>
         </el-dialog>
@@ -101,29 +97,26 @@
 </template>
 
 <script>
-import { Refresh, SuccessFilled, RemoveFilled } from "@element-plus/icons-vue";
+import SvgIcon from "../../components/SvgIcon/SvgIcon.vue";
+import { Refresh } from "@element-plus/icons-vue";
 import MyTable from "../../components/MyTable/MyTable.vue";
-import Pagination from "../..//components/pagination/pagination";
+import Pagination from "../../components/pagination/pagination.vue";
 import DeleteUser from "./deleteUser.vue";
 import { formatTime } from "../../utils/date.js";
 import { withDelay, convertToLimitOffset } from "../../utils/common.js";
-import { msgcon } from "../../utils/message.js";
+import { msg } from "../../utils/message.ts";
 import { GetAccount, EditAccount, SearchAccount } from "../../api/index.js";
 
 export default {
     name: "AccountIndex",
     components: {
         MyTable,
+        SvgIcon,
         Pagination,
         DeleteUser,
     },
     setup() {
-        // 图标统一导出（供模板使用）
-        return {
-            Refresh,
-            SuccessFilled,
-            RemoveFilled,
-        };
+        return { Refresh };
     },
     data() {
         return {
@@ -142,6 +135,9 @@ export default {
             userInfo: {},
             deleteUserInfo: [],
             searchAccountQuery: "",
+            // Edit submit protection
+            editButtonLoading: false,
+            editSubmitFlag: 1, // 1=submittable, 0=submitting
             columns: [
                 { label: "账号名称", slot: "account" },
                 { label: "用户名", prop: "username" },
@@ -201,6 +197,7 @@ export default {
         },
 
         async submitEditUser() {
+            this.editButtonLoading = true;
             try {
                 await EditAccount(
                     { user_id: this.editUserId },
@@ -213,17 +210,19 @@ export default {
                     },
                 );
                 this.openEditUser = false;
-                this.$message.success(msgcon("操作成功"));
+                msg.success("操作成功");
                 this.onRefresh();
             } catch (err) {
-                const msg = err.data?.metadata?.message || "操作失败";
-                this.$message.error(msgcon(`操作失败：${msg}`));
+                this.editSubmitFlag = 1;
+                msg.error(err?.message);
+            } finally {
+                this.editButtonLoading = false;
             }
         },
 
         onRefresh() {
+            // 保持当前页刷新，不重置 this.page
             this.searchAccountQuery = "";
-            this.page = 1;
             this.loadData();
         },
 
@@ -264,10 +263,13 @@ export default {
                 enabled: row.enabled ? "true" : "false",
                 description: row.description || "",
             };
+            this.editSubmitFlag = 1;
             this.openEditUser = true;
         },
 
         onSubmitEditUserInfo() {
+            if (this.editSubmitFlag === 0) return;
+            this.editSubmitFlag = 0;
             this.submitEditUser();
         },
     },
@@ -276,3 +278,4 @@ export default {
     },
 };
 </script>
+<style scoped></style>

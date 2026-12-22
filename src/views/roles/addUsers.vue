@@ -1,16 +1,16 @@
 <template>
     <el-card style="margin-bottom: 20px">
         <template #header>
-            <div>
-                <span>角色添加用户</span>
-                <span style="padding-left: 5px; padding-right: 5px"></span>
-                <el-input
-                    size="small"
-                    v-model="searchAccountQuery"
-                    style="width: 400px"
-                    placeholder="按账号搜索（默认当前页搜索，回车进行远程搜索）"
-                    clearable
-                    @change="onSearch()" />
+            <div class="my_refresh">
+                <div>角色添加用户</div>
+                <div>
+                    <el-input
+                        v-model="searchAccountQuery"
+                        style="width: 400px"
+                        placeholder="按账号搜索（默认当前页搜索，回车进行远程搜索）"
+                        clearable
+                        @change="onSearch()" />
+                </div>
             </div>
         </template>
         <div>
@@ -42,23 +42,24 @@
                 <Pagination :pageTotal="pageTotal" :pageSize="pageSize" @CurrentChange="onCurrentChange" @SizeChange="onSizeChange" />
             </div>
             <div>
-                <el-button size="small" type="primary" @click="onCance">取消</el-button>
-                <el-button size="small" type="primary" @click="onSubmit">确定</el-button>
+                <el-button style="width: 120px" @click="onCance">取消</el-button>
+                <el-button style="width: 120px" type="primary" :loading="submitLoading" @click="onSubmit">确定</el-button>
             </div>
         </div>
     </el-card>
 </template>
 
 <script>
+import { SuccessFilled, RemoveFilled } from "@element-plus/icons-vue";
 import { withDelay } from "../../utils/common.js";
-import Pagination from "@/components/pagination/pagination";
+import Pagination from "../../components/pagination/pagination.vue";
 import { convertToLimitOffset } from "../../utils/common.js";
-import { formatTime } from "@/utils/date.js";
-import { msgcon } from "@/utils/message.js";
-import { GetAccount, RoleBindingUser, SearchAccount } from "@/api/index.js";
+import { formatTime } from "../../utils/date.js";
+import { msg } from "../../utils/message.ts";
+import { GetAccount, RoleBindingUser, SearchAccount } from "../../api/index.js";
 export default {
     name: "AddUsersIndex",
-    components: { Pagination },
+    components: { Pagination, SuccessFilled, RemoveFilled },
     data() {
         return {
             loading: false,
@@ -69,6 +70,9 @@ export default {
             pageSize: 10,
             page: 1,
             searchAccountQuery: "",
+            // Submit protection
+            submitLoading: false,
+            submitFlag: 1, // 1=submittable, 0=submitting
         };
     },
     methods: {
@@ -117,6 +121,8 @@ export default {
             this.$router.push({ path: "/roles/edit", query: { rid: role_id, pane: "first" } });
         },
         onSubmit() {
+            if (this.submitFlag === 0) return;
+            this.submitFlag = 0;
             this.loadRoleBindingUser(this.ChoosingRole, this.bindUser);
         },
         loadGetAccount: function (page_size, page) {
@@ -144,18 +150,21 @@ export default {
                 });
         },
         loadRoleBindingUser: function (rid, uid) {
+            this.submitLoading = true;
+            this.loading = true;
             const data = { roles: rid, users: uid };
             withDelay(() => RoleBindingUser(data))
                 .then(() => {
-                    this.$message.success(msgcon("添加成功"));
+                    msg.success("添加成功");
                     this.onCance();
                 })
                 .catch((err) => {
-                    let msg = err.response.data.meta_info.res_msg;
-                    this.$message.warning(msgcon(msg));
+                    msg.error(err?.message);
                 })
                 .finally(() => {
                     this.loading = false;
+                    this.submitLoading = false;
+                    this.submitFlag = 1;
                 });
         },
     },
@@ -165,5 +174,3 @@ export default {
     },
 };
 </script>
-
-<style scoped lang="less"></style>
