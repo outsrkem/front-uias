@@ -3,10 +3,11 @@
         <el-card class="box-card">
             <template #header>
                 <div class="card-header">
-                    <div class="header-title">创建用户</div>
+                    <div class="header-title">{{ isResult ? "创建结果" : "创建用户" }}</div>
                 </div>
             </template>
-            <div v-loading="pageLoading">
+            <!-- Create form state -->
+            <div v-if="!isResult" v-loading="pageLoading">
                 <div class="outer-div">
                     <div class="row-container">
                         <div class="text-container">
@@ -125,13 +126,57 @@
                         </div>
                     </div>
                 </div>
+                <div class="end-container">
+                    <el-space>
+                        <el-button style="width: 120px" type="" @click="onCance()">取消</el-button>
+                        <el-button style="width: 120px" type="primary" @click="onCreateUser()" :loading="createLoading">创建</el-button>
+                    </el-space>
+                </div>
             </div>
 
-            <div class="end-container">
-                <el-space>
-                    <el-button style="width: 120px" type="" @click="onCance()">取消</el-button>
-                    <el-button style="width: 120px" type="primary" @click="onCreateUser()" :loading="createLoading">创建</el-button>
-                </el-space>
+            <div v-else v-loading="pageLoading">
+                <el-result :icon="resultInfo.icon" :title="resultInfo.title" :sub-title="resultInfo.subTitle">
+                    <template #extra>
+                        <el-button style="width: 120px" type="primary" @click="onConfirmResult()">确认</el-button>
+                    </template>
+                </el-result>
+
+                <el-table :data="createdUsers" border stripe>
+                    <el-table-column type="index" label="#" width="60" align="center" />
+                    <el-table-column prop="account" label="账号名称" min-width="120" />
+                    <el-table-column prop="username" label="用户名" min-width="120" />
+                    <el-table-column prop="email" label="邮件地址" min-width="160" />
+                    <el-table-column prop="mobile" label="手机号" min-width="120" />
+                    <el-table-column label="角色绑定" min-width="200">
+                        <template #default="scope">
+                            <template v-if="scope.row.roles && scope.row.roles.length">
+                                <el-tag
+                                    v-for="rid in scope.row.roles.slice(0, 2)"
+                                    :key="rid"
+                                    size="small"
+                                    style="margin-right: 4px"
+                                    :type="scope.row.bindSuccess ? 'success' : 'danger'">
+                                    {{ roleNameMap[rid] || rid }}
+                                </el-tag>
+                                <el-tooltip
+                                    v-if="scope.row.roles.length > 2"
+                                    placement="top"
+                                    :content="scope.row.roles.map((rid) => roleNameMap[rid] || rid).join('、')">
+                                    <el-tag size="small" type="info" style="cursor: pointer"> +{{ scope.row.roles.length - 2 }} </el-tag>
+                                </el-tooltip>
+                            </template>
+                            <span v-else>-</span>
+                        </template>
+                    </el-table-column>
+                    <el-table-column label="绑定状态" width="110" align="center">
+                        <template #default="scope">
+                            <el-tag v-if="!scope.row.roles || !scope.row.roles.length" type="info">未绑定</el-tag>
+                            <el-tag v-else :type="scope.row.bindSuccess ? 'success' : 'danger'">
+                                {{ scope.row.bindSuccess ? "成功" : "失败" }}
+                            </el-tag>
+                        </template>
+                    </el-table-column>
+                </el-table>
             </div>
         </el-card>
     </div>
@@ -154,8 +199,17 @@ export default {
             delButton: false,
             createLoading: false,
             pageLoading: false,
-            // Submit protection
-            submitFlag: 1, // 1=submittable, 0=submitting
+            submitFlag: 1,
+
+            // Result display state
+            isResult: false,
+            createdUsers: [], // For table display
+            resultInfo: {
+                icon: "success",
+                title: "创建用户成功",
+                subTitle: "",
+            },
+
             placeholder: {
                 account: "账号",
                 username: "用户名",
@@ -194,6 +248,14 @@ export default {
     computed: {
         residueUser() {
             return this.maxRow - this.accountData.length;
+        },
+        // Role id -> name mapping, convenient for displaying role names in the result table
+        roleNameMap() {
+            const map = {};
+            this.roles.forEach((r) => {
+                map[r.id] = r.name;
+            });
+            return map;
         },
     },
     methods: {
@@ -263,7 +325,7 @@ export default {
             const req_body = {
                 basicinfo: { ...this.basicinfo, user: users },
             };
-            this.loadCreateAccount(req_body);
+            this.loadCreateAccount(req_body, users);
         },
 
         async loadGetRoles() {
@@ -276,37 +338,89 @@ export default {
             }
         },
 
-        async loadCreateAccount(data) {
+        /**
+         * Create users
+         * @param {Object} data      Request body
+         * @param {Array}  formUsers Users submitted from the form (used to fill in missing fields in the result table)
+         */
+        async loadCreateAccount(data, formUsers) {
             try {
                 const res = await withDelay(() => CreateAccount(data));
-                const uids = res.payload.users.map((item) => item.id);
+                const serverUsers = res.payload.users || [];
+                const uids = serverUsers.map((item) => item.id);
+
+                // First, organize the successfully created users into result table data
+                const rows = serverUsers.map((u, idx) => {
+                    const form = formUsers[idx] || {};
+                    return {
+                        id: u.id,
+                        account: u.account ?? form.account,
+                        username: u.username ?? form.username,
+                        email: u.email ?? form.email ?? "",
+                        mobile: u.mobile ?? form.mobile ?? "",
+                        description: u.description ?? form.description ?? "",
+                        roles: [...this.ChoosingRole],
+                        bindSuccess: false,
+                    };
+                });
 
                 if (this.ChoosingRole.length > 0) {
-                    await this.loadRoleBindingUser(this.ChoosingRole, uids);
+                    await this.loadRoleBindingUser(this.ChoosingRole, uids, rows);
                 } else {
+                    this.createdUsers = rows;
+                    this.resultInfo = {
+                        icon: "success",
+                        title: "创建用户成功",
+                        subTitle: `本次共创建 ${rows.length} 个用户`,
+                    };
+                    this.isResult = true;
                     this.submitFlag = 1;
-                    this.$router.push({ name: "users" });
+                    this.onSwitchStatus(false);
+                    msg.success("创建用户成功");
                 }
-
-                msg.success({ message: "创建用户成功" });
             } catch (err) {
                 this.submitFlag = 1;
                 this.onSwitchStatus(false);
+                console.error(err);
                 msg.error(err?.message);
             }
         },
-
-        async loadRoleBindingUser(rid, uid) {
+        /**
+         * Bind roles
+         * @param {Array} rid  Role ID list
+         * @param {Array} uid  User ID list
+         * @param {Array} rows Result table data, used to mark the binding result
+         */
+        async loadRoleBindingUser(rid, uid, rows) {
+            let bindSuccess = true;
             try {
                 await withDelay(() => RoleBindingUser({ roles: rid, users: uid }));
                 msg.success({ message: "角色绑定成功" });
-                this.$router.push({ name: "users" });
             } catch (err) {
+                bindSuccess = false;
                 msg.error(err?.message);
             } finally {
+                rows.forEach((r) => (r.bindSuccess = bindSuccess));
+                this.createdUsers = rows;
+                this.resultInfo = bindSuccess
+                    ? {
+                        icon: "success",
+                        title: "创建用户成功",
+                        subTitle: `本次共创建 ${rows.length} 个用户，角色绑定成功`,
+                    }
+                    : {
+                        icon: "warning",
+                        title: "用户已创建，但角色绑定失败",
+                        subTitle: `本次共创建 ${rows.length} 个用户，请到用户列表手动绑定角色`,
+                    };
+                this.isResult = true;
                 this.submitFlag = 1;
                 this.onSwitchStatus(false);
             }
+        },
+
+        onConfirmResult() {
+            this.$router.push({ name: "users" });
         },
 
         onCance() {
