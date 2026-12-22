@@ -1,8 +1,8 @@
 <template>
-    <el-card style="margin-bottom: 20px">
+    <el-card>
         <template #header>
             <div class="card-header">
-                <span>用户添加到角色</span>
+                <div class="header-title">用户添加到角色</div>
             </div>
         </template>
 
@@ -18,20 +18,20 @@
             <div>
                 <Pagination :pageTotal="pageTotal" :pageSize="pageSize" @CurrentChange="onCurrentChange" @SizeChange="onSizeChange" />
             </div>
-            <div>
-                <el-button size="small" type="primary" @click="onCance">取消</el-button>
-                <el-button size="small" type="primary" @click="onSubmit">确定</el-button>
-            </div>
+            <el-space>
+                <el-button style="width: 120px" @click="onCancel">取消</el-button>
+                <el-button style="width: 120px" type="primary" :loading="submitLoading" @click="onSubmit">确定</el-button>
+            </el-space>
         </div>
     </el-card>
 </template>
 
 <script>
-import Pagination from "../..//components/pagination/pagination.vue";
+import Pagination from "../../components/pagination/pagination.vue";
 import { withDelay, convertToLimitOffset } from "../../utils/common.js";
-import { formatTime } from "../..//utils/date.js";
-import { msgcon } from "../..//utils/message.js";
-import { GetRoles, RoleBindingUser } from "../..//api/index.js";
+import { formatTime } from "../../utils/date.js";
+import { msg } from "../../utils/message.ts";
+import { GetRoles, RoleBindingUser } from "../../api/index.js";
 
 export default {
     name: "AddRoleIndex",
@@ -47,6 +47,9 @@ export default {
             pageTotal: 0,
             pageSize: 10,
             page: 1,
+            // Submit protection
+            submitLoading: false,
+            submitFlag: 1, // 1=submittable, 0=submitting
         };
     },
     methods: {
@@ -85,6 +88,8 @@ export default {
 
         /** Submit binding */
         onSubmit() {
+            if (this.submitFlag === 0) return;
+            this.submitFlag = 0;
             this.loadRoleBindingUser(this.bindRole, this.ChoosingUser);
         },
 
@@ -103,14 +108,18 @@ export default {
 
         /** Bind user to role */
         async loadRoleBindingUser(roles, users) {
+            this.submitLoading = true;
             try {
                 const data = { roles, users };
-                await RoleBindingUser(data);
-                this.$message.success(msgcon("Added successfully"));
+                await withDelay(() => RoleBindingUser(data));
+                msg.success("操作成功");
+                this.submitFlag = 1;
                 this.onCancel();
             } catch (err) {
-                const msg = err.response?.data?.meta_info?.res_msg || "Operation failed";
-                this.$message.warning(msgcon(msg));
+                this.submitFlag = 1;
+                msg.error(err?.message);
+            } finally {
+                this.submitLoading = false;
             }
         },
     },

@@ -3,11 +3,12 @@
         <template #header>
             <div class="my_refresh">
                 <el-row>
-                    <span>策略信息</span>
+                    <div class="header-title">策略信息</div>
                 </el-row>
-                <el-row>
-                    <el-button size="small" type="primary" :icon="Refresh" @click="onRefresh" :loading="loading" style="margin-left: 10px">刷新</el-button>
-                </el-row>
+                <el-space>
+                    <el-button :disabled="!policyInfo.id" @click="onEditPolicy"> 编辑 </el-button>
+                    <el-button type="primary" :icon="Refresh" @click="onRefresh" :loading="loading">刷新</el-button>
+                </el-space>
             </div>
         </template>
         <el-descriptions :column="2" v-loading="loading">
@@ -17,10 +18,10 @@
             <el-descriptions-item label="创建时间">{{ formatDate(policyInfo.create_time) }}</el-descriptions-item>
         </el-descriptions>
     </el-card>
-    <el-card v-loading="loading">
+    <el-card>
         <el-tabs v-model="activeName" @tab-change="tabChange">
             <el-tab-pane label="策略内容" name="first">
-                <div style="width: auto">
+                <div style="width: auto" v-loading="contentLoading">
                     <div class="code-container">
                         <pre class="codepre">{{ policyInfo.permit }}</pre>
                     </div>
@@ -28,10 +29,7 @@
             </el-tab-pane>
             <el-tab-pane label="所属角色" name="second">
                 <div>
-                    <el-button size="small" type="primary" @click="onRefreshRolesFromRolicy">刷新</el-button>
-                </div>
-                <div>
-                    <el-table :data="roles" style="width: 100%">
+                    <el-table :data="roles" style="width: 100%" v-loading="rolesLoading">
                         <el-table-column prop="name" label="角色名称" />
                         <el-table-column prop="description" label="描述" show-overflow-tooltip />
                     </el-table>
@@ -45,6 +43,7 @@
 import { Refresh } from "@element-plus/icons-vue";
 import { formatTime } from "../../utils/date.js";
 import { withDelay } from "../../utils/common.js";
+import { msg } from "../../utils/message.ts";
 import { SelectPolicyInfo, SelectRolesFromPolicy } from "../../api/index.js";
 
 export default {
@@ -59,7 +58,9 @@ export default {
             policyInfo: {},
             roles: [],
             activeName: "first",
-            // 移除未使用变量：ChoosingRoles、Statement
+            // Tab 级 loading
+            contentLoading: false,
+            rolesLoading: false,
         };
     },
     methods: {
@@ -68,45 +69,51 @@ export default {
             return formatTime(time);
         },
 
-        // 获取策略详情
+        // 获取策略详情（同时驱动顶部卡片 + 策略内容 loading）
         async loadGetPoliciesInfo(policyId) {
             this.loading = true;
+            this.contentLoading = true;
             try {
                 const res = await withDelay(() => SelectPolicyInfo({ pid: policyId }));
                 this.policyInfo = res.payload?.policy || {};
             } catch (err) {
-                console.error("获取策略信息失败：", err);
+                msg.error(err?.message);
                 this.policyInfo = {};
             } finally {
                 this.loading = false;
+                this.contentLoading = false;
             }
         },
 
-        // 获取关联角色列表
+        // 获取关联角色列表（驱动所属角色 loading）
         async loadSelectRolesFromPolicy(policyId) {
+            this.rolesLoading = true;
             try {
                 const res = await withDelay(() => SelectRolesFromPolicy({ policy_id: policyId }));
                 this.roles = res.payload?.roles || [];
             } catch (err) {
-                console.error("获取关联角色失败：", err);
+                msg.error(err?.message);
                 this.roles = [];
+            } finally {
+                this.rolesLoading = false;
             }
         },
 
-        // 刷新关联角色
-        onRefreshRolesFromRolicy() {
-            this.loadSelectRolesFromPolicy(this.policyId);
-        },
-
-        // tab 切换
+        // tab 切换：仅保存状态到路由，不重新拉数据
         tabChange(val) {
             this.$router.push({ query: { ...this.$route.query, pane: val } });
         },
 
-        // 统一刷新
+        // 编辑策略：跳转到策略编辑页
+        onEditPolicy() {
+            if (!this.policyInfo.id) return;
+            this.$router.push(`/policies/edit/${this.policyInfo.id}`);
+        },
+
+        // 统一刷新：上下卡片同时刷新（并行拉策略详情 + 关联角色）
         async onRefresh() {
-            await this.loadGetPoliciesInfo(this.policyId);
-            await this.loadSelectRolesFromPolicy(this.policyId);
+            if (this.loading) return;
+            await Promise.all([this.loadGetPoliciesInfo(this.policyId), this.loadSelectRolesFromPolicy(this.policyId)]);
         },
     },
     created() {

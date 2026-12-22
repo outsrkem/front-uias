@@ -3,22 +3,20 @@
         <el-card class="box-card">
             <template #header>
                 <div class="my_refresh">
-                    <el-row>
+                    <el-space>
                         <span>策略管理</span>
-                    </el-row>
-                    <el-row>
-                        <el-button size="small" type="primary" style="margin-left: 10px" @click="onCreatePolicy()">新建策略</el-button>
-                        <el-button size="small" type="primary" :icon="Refresh" @click="onRefresh" :loading="loading" style="margin-left: 10px">刷新</el-button>
-                    </el-row>
+                    </el-space>
+                    <el-space>
+                        <el-button type="success" @click="onCreatePolicy()">新建策略</el-button>
+                        <el-button type="primary" :icon="Refresh" @click="onRefresh" :loading="loading">刷新</el-button>
+                    </el-space>
                 </div>
             </template>
-            <!-- 替换为 MyTable 组件 -->
             <MyTable :data="tableData" :columns="columns" v-loading="loading">
-                <!-- 策略名称 插槽 -->
                 <template #name="{ row }">
                     <el-button link type="primary" @click="onPolicyInfo(row.id)">{{ row.name }}</el-button>
                 </template>
-                <!-- 类型 插槽 -->
+
                 <template #type="{ row }">
                     <div v-if="row.system"><span>系统策略</span></div>
                     <div v-else><span>自定义策略</span></div>
@@ -26,19 +24,15 @@
                 <template #update_time="{ row }">
                     {{ formatDate(row.update_time) }}
                 </template>
-                <!-- 操作 插槽 -->
                 <template #action="{ row }">
-                    <el-button link type="primary" :disabled="!row.editable" @click="onSelectService(row)">编辑</el-button>
-                    <el-button link type="primary" :disabled="!row.deletable" @click="onDeletePolicies(row)">删除</el-button>
+                    <el-space>
+                        <el-button link type="primary" :disabled="!row.editable" @click="onSelectService(row)">编辑</el-button>
+                        <el-button link type="primary" :disabled="!row.deletable" @click="onDeletePolicies(row)">删除</el-button>
+                    </el-space>
                 </template>
             </MyTable>
-
             <div class="pagination">
-                <div>
-                    <!--分页开始-->
-                    <Pagination :pageTotal="pageTotal" :pageSize="pageSize" @CurrentChange="onCurrentChange" @SizeChange="onSizeChange" />
-                    <!--分页结束-->
-                </div>
+                <Pagination :pageTotal="pageTotal" :pageSize="pageSize" @CurrentChange="onCurrentChange" @SizeChange="onSizeChange" />
             </div>
         </el-card>
         <DeletePolicy ref="DeletePolicy" :vdata="delPolicy.data"></DeletePolicy>
@@ -48,9 +42,10 @@
 <script>
 import { Refresh } from "@element-plus/icons-vue";
 import MyTable from "../../components/MyTable/MyTable.vue";
-import Pagination from "../../components/pagination/pagination";
+import Pagination from "../../components/pagination/pagination.vue";
 import DeletePolicy from "./deletepolicy.vue";
 import { formatTime } from "../../utils/date.js";
+import { msg } from "../../utils/message.ts";
 import { withDelay, convertToLimitOffset } from "../../utils/common.js";
 import { GetPolicies } from "../../api/index.js";
 
@@ -101,7 +96,7 @@ export default {
                 this.tableData = res.payload?.items || [];
                 this.pageTotal = res.payload?.page_info?.total || 0;
             } catch (err) {
-                console.error("获取策略列表失败：", err);
+                msg.error(err?.message);
                 this.tableData = [];
             } finally {
                 this.loading = false;
@@ -113,7 +108,7 @@ export default {
             this.loadGetPolicies(this.pageSize, this.page);
         },
 
-        // 刷新
+        // 刷新（保持当前页）
         onRefresh() {
             this.loadData();
         },

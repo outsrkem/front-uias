@@ -1,16 +1,18 @@
 <!-- EditPolicy.vue -->
 <template>
-    <el-card class="box-card">
+    <el-card class="box-card" v-loading="loading">
         <template #header>
             <div class="card-header">
-                <span>编辑策略</span>
+                <div class="header-title">编辑策略</div>
             </div>
         </template>
         <PolicyForm ref="policyForm" title="编辑策略" :initialData="editData" :showOperationButtons="true" />
         <div class="end-container end-width">
             <div style="margin-right: 20px">
-                <el-button size="default" style="width: 100px" @click="onCancel">取消</el-button>
-                <el-button size="default" style="width: 100px" type="primary" @click="onUpdatePolicy" :loading="updateLoading"> 更新策略 </el-button>
+                <el-space>
+                    <el-button style="width: 120px" @click="onCancel">取消</el-button>
+                    <el-button style="width: 120px" type="primary" @click="onUpdatePolicy" :loading="updateLoading"> 更新策略 </el-button>
+                </el-space>
             </div>
         </div>
     </el-card>
@@ -18,7 +20,7 @@
 
 <script>
 import PolicyForm from "./PolicyBaseForm.vue";
-import { msgcon } from "../../utils/message.js";
+import { msg } from "../../utils/message.ts";
 import { withDelay } from "../../utils/common.js";
 import { SelectPolicyInfo, EditPolicy, SelectService } from "../../api/index.js";
 
@@ -35,35 +37,46 @@ export default {
             },
             formData: null,
             updateLoading: false,
+            // Submit protection
+            updateSubmitFlag: 1, // 1=submittable, 0=submitting
             initData: {
                 service: [],
             },
             policyId: "",
+            // 页面加载 loading
+            loading: true,
         };
     },
 
     async created() {
-        this.initSvcData();
-        // 加载策略数据
-        const policyId = this.$route.params.policyId;
-        this.policyId = policyId;
-        const res = await withDelay(() => SelectPolicyInfo({ pid: policyId }));
-        const policy = res.payload?.policy;
+        this.loading = true;
+        try {
+            // 并行拉取服务列表和策略数据
+            const policyId = this.$route.params.policyId;
+            this.policyId = policyId;
 
-        this.editData = {
-            name: policy.name,
-            description: policy.description,
-            statementList: policy.permit?.Statement?.map((stmt) => ({
-                effect: stmt.Effect,
-                service: this.gainService(stmt),
-                actions: {
-                    selected: stmt.Action || [],
-                },
-                plane: "A",
-                isOpen: true,
-                DisplayTips1: false,
-            })),
-        };
+            const [, res] = await Promise.all([this.initSvcData(), withDelay(() => SelectPolicyInfo({ pid: policyId }))]);
+            const policy = res.payload?.policy;
+
+            this.editData = {
+                name: policy.name,
+                description: policy.description,
+                statementList: policy.permit?.Statement?.map((stmt) => ({
+                    effect: stmt.Effect,
+                    service: this.gainService(stmt),
+                    actions: {
+                        selected: stmt.Action || [],
+                    },
+                    plane: "A",
+                    isOpen: true,
+                    DisplayTips1: false,
+                })),
+            };
+        } catch (err) {
+            console.error("加载策略失败：", err);
+        } finally {
+            this.loading = false;
+        }
     },
     methods: {
         /** 初始化服务数据 */
@@ -94,8 +107,14 @@ export default {
             }
         },
         async onUpdatePolicy() {
+            if (this.updateSubmitFlag === 0) return;
+            this.updateSubmitFlag = 0;
+
             const isValid = await this.$refs.policyForm.validate();
-            if (!isValid) return;
+            if (!isValid) {
+                this.updateSubmitFlag = 1;
+                return;
+            }
 
             this.formData = this.$refs.policyForm.getFormData();
             this.updateLoading = true;
@@ -108,12 +127,13 @@ export default {
                     },
                 };
                 await withDelay(() => EditPolicy({ policyId: this.policyId }, data));
-                this.$message.success(msgcon("更新成功"));
+                msg.success("更新成功");
                 this.$router.push({ name: "policies" });
             } catch (err) {
-                this.$message.error(msgcon("更新失败"));
+                msg.error(err?.message);
             } finally {
                 this.updateLoading = false;
+                this.updateSubmitFlag = 1;
             }
         },
         onCancel() {
@@ -125,10 +145,6 @@ export default {
 
 <style scoped>
 .end-container {
-    width: 100%;
     margin-left: 100px;
-}
-.end-width {
-    max-width: 80%;
 }
 </style>

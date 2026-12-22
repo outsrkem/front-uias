@@ -1,174 +1,182 @@
 <!-- src/views/account/credential.vue -->
 <template>
-    <div>
-        <div class="my_refresh">
-            <div>
+    <div class="my_refresh">
+        <div>
+            <el-space>
+                <el-button type="success" :disabled="!vdata.editable || buttonDisable" @click="onOpenCreateCredential"> 新增访问凭据 </el-button>
+                <el-button type="primary" :loading="loading" @click="onRefresh"> 刷新 </el-button>
+                <el-text>最多可创建{{ quota }}个访问凭据</el-text>
+            </el-space>
+        </div>
+    </div>
+
+    <el-table :data="tableData" style="width: 100%" v-loading="loading">
+        <el-table-column type="index" label="#" width="50" />
+        <el-table-column prop="access" label="凭据">
+            <template #default="scope">
+                <span class="access-text">{{ scope.row.access }}</span>
+            </template>
+        </el-table-column>
+        <el-table-column prop="description" label="描述" show-overflow-tooltip />
+        <el-table-column prop="status" label="状态">
+            <template #default="scope">
+                <div class="icon" v-if="scope.row.status === 'active'">
+                    <el-icon :size="14" style="color: #50d4ab; padding-right: 5px">
+                        <SuccessFilled />
+                    </el-icon>
+                    <span>启用</span>
+                </div>
+                <div class="icon" v-else>
+                    <el-icon :size="14" style="color: #adb0b8; padding-right: 5px">
+                        <RemoveFilled />
+                    </el-icon>
+                    <span>停用</span>
+                </div>
+            </template>
+        </el-table-column>
+        <el-table-column prop="create_time" label="创建时间">
+            <template #default="scope">
+                {{ formatDate(scope.row.create_time) }}
+            </template>
+        </el-table-column>
+        <el-table-column prop="last_use_at" label="最近使用时间">
+            <template #default="scope">
+                {{ formatDate(scope.row.last_use_at) || "--" }}
+            </template>
+        </el-table-column>
+        <el-table-column label="操作">
+            <template #default="scope">
                 <el-space>
-                    <el-button size="small" type="primary" :disabled="buttonDisable" @click="onOpenCreateCredential"> 新增访问凭据 </el-button>
-                    <el-button size="small" type="primary" :loading="loading" @click="onRefresh"> 刷新 </el-button>
-                    <el-text>最多可创建{{ quota }}个访问凭据。 </el-text>
+                    <el-button link type="primary" :disabled="!vdata.editable" @click="onEditCredential(scope.row)"> 编辑 </el-button>
+                    <el-button link type="primary" :disabled="!vdata.editable" v-if="scope.row.status === 'active'" @click="onSwitchStatus(scope.row)">
+                        停用
+                    </el-button>
+                    <el-button link type="primary" :disabled="!vdata.editable" v-else @click="onSwitchStatus(scope.row)"> 启用 </el-button>
+                    <el-button link type="primary" :disabled="!vdata.editable" v-if="scope.row.status === 'inactive'" @click="onDeleteCredential(scope.row)">
+                        删除
+                    </el-button>
                 </el-space>
+            </template>
+        </el-table-column>
+    </el-table>
+
+    <!-- Edit dialog -->
+    <el-dialog v-model="editDialogVisible" title="编辑" width="500px" :close-on-click-modal="false" draggable>
+        <div style="margin: 0 20px">
+            <el-form :model="editForm" label-width="auto" label-position="left">
+                <el-form-item label="凭据" style="margin-bottom: 0">
+                    <el-text>{{ editForm.access }}</el-text>
+                </el-form-item>
+                <el-form-item label="创建时间">
+                    <el-text>{{ formatDate(editForm.create_time) }}</el-text>
+                </el-form-item>
+                <el-form-item label="描述">
+                    <el-input
+                        v-model="editForm.description"
+                        type="textarea"
+                        maxlength="60"
+                        show-word-limit
+                        :autosize="{ minRows: 3, maxRows: 3 }"
+                        placeholder="请输入描述信息" />
+                </el-form-item>
+            </el-form>
+            <div class="dialog-footer">
+                <el-button style="width: 120px" @click="editDialogVisible = false">取消</el-button>
+                <el-button style="width: 120px" type="primary" :loading="editButtonLoading" :disabled="!vdata.editable" @click="onSubmitEditCredential"
+                    >确定</el-button
+                >
             </div>
         </div>
+    </el-dialog>
 
-        <el-table :data="tableData" style="width: 100%" v-loading="loading">
-            <el-table-column type="index" label="#" width="50" />
-            <el-table-column prop="access" label="凭据">
-                <template #default="scope">
-                    <span class="access-text">{{ scope.row.access }}</span>
-                </template>
-            </el-table-column>
-            <el-table-column prop="description" label="描述" show-overflow-tooltip />
-            <el-table-column prop="status" label="状态">
-                <template #default="scope">
-                    <div class="icon" v-if="scope.row.status === 'active'">
-                        <el-icon :size="14" style="color: #50d4ab; padding-right: 5px">
-                            <SuccessFilled />
-                        </el-icon>
-                        <span>启用</span>
-                    </div>
-                    <div class="icon" v-else>
-                        <el-icon :size="14" style="color: #adb0b8; padding-right: 5px">
-                            <RemoveFilled />
-                        </el-icon>
-                        <span>停用</span>
-                    </div>
-                </template>
-            </el-table-column>
-            <el-table-column prop="create_time" label="创建时间">
-                <template #default="scope">
-                    {{ formatDate(scope.row.create_time) }}
-                </template>
-            </el-table-column>
-            <el-table-column prop="last_use_at" label="最近使用时间">
-                <template #default="scope">
-                    {{ formatDate(scope.row.last_use_at) || "--" }}
-                </template>
-            </el-table-column>
-            <el-table-column label="操作">
-                <template #default="scope">
-                    <el-space>
-                        <el-button link type="primary" @click="onEditCredential(scope.row)"> 编辑 </el-button>
-                        <el-button link type="primary" v-if="scope.row.status === 'active'" @click="onSwitchStatus(scope.row)"> 停用 </el-button>
-                        <el-button link type="primary" v-else @click="onSwitchStatus(scope.row)"> 启用 </el-button>
-                        <el-button link type="primary" @click="onDeleteCredential(scope.row)"> 删除 </el-button>
-                    </el-space>
-                </template>
-            </el-table-column>
-        </el-table>
+    <!-- Create dialog -->
+    <el-dialog v-model="createDialogVisible" title="新增访问凭据" width="500px" :close-on-click-modal="false" draggable>
+        <div style="margin: 0 20px">
+            <div class="hint-message">
+                <el-text>
+                    <el-icon style="color: #1476ff"><WarningFilled /></el-icon>
+                    <span style="margin-left: 5px">
+                        如果访问凭据泄露，会带来数据泄露风险，且每个访问凭据仅能下载一次，为了账号安全性，建议您定期更换并妥善保存访问凭据。
+                    </span>
+                </el-text>
+            </div>
+            <el-form :model="createForm" label-width="auto" label-position="top">
+                <el-form-item label="请输入凭据的描述信息">
+                    <el-input
+                        v-model="createForm.description"
+                        type="textarea"
+                        maxlength="60"
+                        show-word-limit
+                        :autosize="{ minRows: 3, maxRows: 3 }"
+                        placeholder="凭据描述信息" />
+                </el-form-item>
+            </el-form>
+            <div class="dialog-footer">
+                <el-button style="width: 120px" @click="createDialogVisible = false">取消</el-button>
+                <el-button style="width: 120px" type="primary" :loading="createButtonLoading" :disabled="!vdata.editable" @click="onSubmitCreateCredential"
+                    >创建</el-button
+                >
+            </div>
+        </div>
+    </el-dialog>
 
-        <!-- Edit dialog -->
-        <el-dialog v-model="editDialogVisible" title="编辑" width="500px" :close-on-click-modal="false" draggable>
-            <div style="margin: 0 20px">
-                <el-form :model="editForm" label-width="auto" label-position="left">
-                    <el-form-item label="凭据" style="margin-bottom: 0">
-                        <el-text>{{ editForm.access }}</el-text>
-                    </el-form-item>
-                    <el-form-item label="创建时间">
-                        <el-text>{{ formatDate(editForm.create_time) }}</el-text>
-                    </el-form-item>
-                    <el-form-item label="描述">
-                        <el-input
-                            v-model="editForm.description"
-                            type="textarea"
-                            maxlength="60"
-                            show-word-limit
-                            :autosize="{ minRows: 3, maxRows: 3 }"
-                            placeholder="请输入描述信息" />
-                    </el-form-item>
-                </el-form>
-                <div class="dialog-footer">
-                    <el-button style="width: 120px" @click="editDialogVisible = false">取消</el-button>
-                    <el-button style="width: 120px" type="primary" :loading="editButtonLoading" @click="onSubmitEditCredential">确定</el-button>
-                </div>
+    <!-- Save credential dialog -->
+    <el-dialog v-model="SaveCredential.DialogVisible" title="保存访问凭据" width="500px" :close-on-click-modal="false">
+        <div class="save-credential-top">
+            <div class="hint-message">
+                <el-text>
+                    <el-icon style="color: #1476ff"><WarningFilled /></el-icon>
+                    <span style="margin-left: 5px">{{ SaveCredential.hintText }}</span>
+                </el-text>
             </div>
-        </el-dialog>
+            <el-tooltip content="复制凭据" placement="left-start">
+                <el-button link @click="onCopyCredential">
+                    <el-icon :size="18"><DocumentCopy /></el-icon>
+                </el-button>
+            </el-tooltip>
+        </div>
+        <div class="code-container" @click="SaveCredential.showFullCode = true">
+            <pre class="codepre">{{ SaveCredential.Data }}</pre>
+            <transition name="fade">
+                <div class="overlay" v-if="!SaveCredential.showFullCode">
+                    <span class="overlay-text">{{ SaveCredential.overlayText }}</span>
+                </div>
+            </transition>
+        </div>
+    </el-dialog>
 
-        <!-- Create dialog -->
-        <el-dialog v-model="createDialogVisible" title="新增访问凭据" width="500px" :close-on-click-modal="false" draggable>
-            <div style="margin: 0 20px">
-                <div class="hint-message">
-                    <el-text>
-                        <el-icon style="color: #1476ff"><WarningFilled /></el-icon>
-                        <span style="margin-left: 5px">
-                            如果访问凭据泄露，会带来数据泄露风险，且每个访问凭据仅能下载一次，为了账号安全性，建议您定期更换并妥善保存访问凭据。
-                        </span>
-                    </el-text>
-                </div>
-                <el-form :model="createForm" label-width="auto" label-position="top">
-                    <el-form-item label="请输入凭据的描述信息">
-                        <el-input
-                            v-model="createForm.description"
-                            type="textarea"
-                            maxlength="60"
-                            show-word-limit
-                            :autosize="{ minRows: 3, maxRows: 3 }"
-                            placeholder="凭据描述信息" />
-                    </el-form-item>
-                </el-form>
-                <div class="dialog-footer">
-                    <el-button style="width: 120px" @click="createDialogVisible = false">取消</el-button>
-                    <el-button style="width: 120px" type="primary" :loading="createButtonLoading" @click="onSubmitCreateCredential">创建</el-button>
-                </div>
+    <!-- Delete dialog -->
+    <el-dialog v-model="deleteDialogVisible" title="确定删除该访问凭据？" width="800px" :close-on-click-modal="false" draggable>
+        <div style="margin: 0 20px">
+            <div class="hint-message">
+                <el-text>
+                    <el-icon style="color: #1476ff"><WarningFilled /></el-icon>
+                    <span style="margin-left: 5px"> 删除后该凭据将无法再继续使用，且删除操作无法恢复，请谨慎删除。 </span>
+                </el-text>
             </div>
-        </el-dialog>
-
-        <!-- Save credential dialog -->
-        <el-dialog v-model="SaveCredential.DialogVisible" title="保存访问凭据" width="500px" :close-on-click-modal="false">
-            <div class="save-credential-top">
-                <div class="hint-message">
-                    <el-text>
-                        <el-icon style="color: #1476ff"><WarningFilled /></el-icon>
-                        <span style="margin-left: 5px">{{ SaveCredential.hintText }}</span>
-                    </el-text>
-                </div>
-                <el-tooltip content="复制凭据" placement="left-start">
-                    <el-button link @click="onCopyCredential">
-                        <el-icon :size="18"><DocumentCopy /></el-icon>
-                    </el-button>
-                </el-tooltip>
+            <el-table :data="deleteFrom" style="width: 100%; margin-bottom: 20px">
+                <el-table-column prop="access" label="凭据" />
+                <el-table-column prop="description" label="描述" show-overflow-tooltip />
+                <el-table-column prop="created_at" label="创建时间">
+                    <template #default="scope">
+                        {{ formatDate(scope.row.create_time) }}
+                    </template>
+                </el-table-column>
+            </el-table>
+            <div class="dialog-footer">
+                <el-button style="width: 120px" @click="deleteDialogVisible = false">取消</el-button>
+                <el-button style="width: 120px" type="primary" :loading="deleteButtonLoading" :disabled="!vdata.editable" @click="onSubmitDeleteCredential"
+                    >确定</el-button
+                >
             </div>
-            <div class="code-container" @click="SaveCredential.showFullCode = true">
-                <pre class="codepre">{{ SaveCredential.Data }}</pre>
-                <transition name="fade">
-                    <div class="overlay" v-if="!SaveCredential.showFullCode">
-                        <span class="overlay-text">{{ SaveCredential.overlayText }}</span>
-                    </div>
-                </transition>
-            </div>
-        </el-dialog>
-
-        <!-- Delete dialog -->
-        <el-dialog v-model="deleteDialogVisible" title="确定删除该访问凭据？" width="800px" :close-on-click-modal="false" draggable>
-            <div style="margin: 0 20px">
-                <div class="hint-message">
-                    <el-text>
-                        <el-icon style="color: #1476ff"><WarningFilled /></el-icon>
-                        <span style="margin-left: 5px"> 删除后该凭据将无法再继续使用，且删除操作无法恢复，请谨慎删除。 </span>
-                    </el-text>
-                </div>
-                <el-table :data="deleteFrom" style="width: 100%; margin-bottom: 20px">
-                    <el-table-column prop="access" label="凭据" />
-                    <el-table-column prop="description" label="描述" show-overflow-tooltip />
-                    <el-table-column prop="created_at" label="创建时间">
-                        <template #default="scope">
-                            {{ formatDate(scope.row.create_time) }}
-                        </template>
-                    </el-table-column>
-                </el-table>
-                <div class="dialog-footer">
-                    <el-button style="width: 120px" @click="deleteDialogVisible = false">取消</el-button>
-                    <el-button style="width: 120px" type="primary" :loading="deleteButtonLoading" @click="onSubmitDeleteCredential">确定</el-button>
-                </div>
-            </div>
-        </el-dialog>
-    </div>
+        </div>
+    </el-dialog>
 </template>
 
 <script>
 import { RemoveFilled, WarningFilled, SuccessFilled, DocumentCopy } from "@element-plus/icons-vue";
 import { withDelay } from "../../utils/common.js";
-import { msgcon } from "../../utils/message.js";
+import { msg } from "../../utils/message.ts";
 import { formatTime } from "../../utils/date.js";
 import { GetCredential, DeleteCredential, EditCredential, CreateCredential } from "../../api/index.js";
 
@@ -256,16 +264,16 @@ export default {
         async onCopyCredential() {
             const raw = this.SaveCredential.Data;
             if (!raw) {
-                this.$message.warning(msgcon("没有可复制的内容"));
+                msg.warning("没有可复制的内容");
                 return;
             }
             // Support both string and object data shapes
             const text = typeof raw === "string" ? raw : JSON.stringify(raw, null, 2);
             try {
                 await this.copyText(text);
-                this.$message.success(msgcon("复制成功"));
+                msg.success("复制成功");
             } catch {
-                this.$message.error(msgcon("复制失败"));
+                msg.error("复制失败");
             }
         },
 
@@ -291,11 +299,10 @@ export default {
             try {
                 await withDelay(() => DeleteCredential({ uid: this.vdata.id, cid }));
                 this.deleteDialogVisible = false;
-                this.$message.success(msgcon("删除成功"));
+                msg.success("删除成功");
             } catch (err) {
                 this.deleteSubmitFlag = 1;
-                const msg = err.data?.metadata?.message || "未知错误";
-                this.$message.error(msgcon(`删除失败：${msg}`));
+                msg.error(err?.message);
             } finally {
                 this.deleteButtonLoading = false;
                 this.onRefresh();
@@ -308,11 +315,10 @@ export default {
             try {
                 await withDelay(() => EditCredential({ uid: this.vdata.id, cid }, data));
                 this.editDialogVisible = false;
-                this.$message.success(msgcon("操作成功"));
+                msg.success("操作成功");
             } catch (err) {
                 this.editSubmitFlag = 1;
-                const msg = err.data?.metadata?.message || "操作失败";
-                this.$message.error(msgcon(`操作失败：${msg}`));
+                msg.error(err?.message);
             } finally {
                 this.editButtonLoading = false;
                 this.onRefresh();
@@ -322,24 +328,25 @@ export default {
         // Create credential
         async loadCreateCredential(data) {
             this.createButtonLoading = true;
+
             try {
                 const res = await withDelay(() => CreateCredential({ uid: this.vdata.id }, data));
+
                 this.createDialogVisible = false;
-                this.$message.success(msgcon("创建成功"));
+                msg.success("创建成功");
+
                 this.createForm.description = "";
                 this.SaveCredential.Data = res.payload;
                 this.SaveCredential.showFullCode = false;
                 this.SaveCredential.DialogVisible = true;
             } catch (err) {
                 this.createSubmitFlag = 1;
-                const msg = err.data?.metadata?.message || "创建失败";
-                this.$message.error(msgcon(`创建失败：${msg}`));
+                msg.error(err?.message);
             } finally {
                 this.createButtonLoading = false;
                 this.onRefresh();
             }
         },
-
         // Refresh
         onRefresh() {
             this.loadGetCredential();
@@ -383,7 +390,7 @@ export default {
 
         // Toggle status
         onSwitchStatus(val) {
-            this.$message.success(msgcon("正在处理，请稍后..."));
+            msg.success("正在处理，请稍后...");
             const data = {
                 credential: {
                     status: val.status === "active" ? "inactive" : "active",

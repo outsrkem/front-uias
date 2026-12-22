@@ -11,17 +11,20 @@
             </el-table>
             <br />
             <div style="display: flex; justify-content: flex-end">
-                <el-button size="small" class="delbutton" round @click="onCloseDialog()">取 消</el-button>
-                <el-button size="small" class="delbutton" round type="danger" @click="onDeleteRole()">确 定</el-button>
+                <el-space>
+                    <el-button style="width: 120px" @click="onCloseDialog()">取 消</el-button>
+                    <el-button style="width: 120px" type="danger" :loading="deleteLoading" @click="onDeleteRole()">确 定</el-button>
+                </el-space>
             </div>
         </div>
     </el-dialog>
 </template>
 
 <script>
-import { msgcon } from "@/utils/message.js";
-import { formatTime } from "@/utils/date.js";
-import { DeleteRoles } from "@/api/index.js";
+import { msg } from "../../utils/message.ts";
+import { formatTime } from "../../utils/date.js";
+import { DeleteRoles } from "../../api/index.js";
+
 export default {
     name: "DeleteRole",
     props: {
@@ -30,6 +33,9 @@ export default {
     data() {
         return {
             dialogVisible: false,
+            // Submit protection
+            deleteLoading: false,
+            deleteSubmitFlag: 1, // 1=submittable, 0=submitting
         };
     },
     component() {},
@@ -38,25 +44,32 @@ export default {
             return formatTime(time);
         },
         openDeleteRoleDialog() {
+            this.deleteSubmitFlag = 1;
             this.dialogVisible = true;
         },
         onCloseDialog() {
             this.dialogVisible = false;
         },
         loadDeleteRole: function (data) {
+            this.deleteLoading = true;
             DeleteRoles(data)
                 .then(() => {
                     this.dialogVisible = false;
-                    this.$message.success(msgcon("删除角色成功"));
+                    msg.success("删除角色成功");
                     this.$parent.onRefresh();
                 })
                 .catch((err) => {
-                    let msg = err.data.metadata.message;
-                    this.$message.error(msgcon("操作失败 " + msg));
+                    msg.error(err?.message);
+                })
+                .finally(() => {
+                    this.deleteLoading = false;
+                    this.deleteSubmitFlag = 1;
                 });
         },
 
         onDeleteRole() {
+            if (this.deleteSubmitFlag === 0) return;
+            this.deleteSubmitFlag = 0;
             let rid = [];
             this.vdata.map((item) => {
                 rid.push(item.id);

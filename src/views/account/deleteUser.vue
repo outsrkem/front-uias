@@ -13,15 +13,11 @@
             <el-table-column label="状态">
                 <template #default="scope">
                     <div class="icon" v-if="scope.row.enabled">
-                        <el-icon class="table-icon-line table-icon-enabled">
-                            <SuccessFilled />
-                        </el-icon>
+                        <SvgIcon name="SuccessFilled" class="table-icon-enabled" style="padding-right: 5px" />
                         <span>启用</span>
                     </div>
                     <div class="icon" v-else>
-                        <el-icon class="table-icon-line table-icon-disabled">
-                            <RemoveFilled />
-                        </el-icon>
+                        <SvgIcon name="RemoveFilled" class="table-icon-disabled" style="padding-right: 5px" />
                         <span>禁用</span>
                     </div>
                 </template>
@@ -35,16 +31,19 @@
         </el-table>
 
         <div style="display: flex; justify-content: flex-end; margin-top: 16px">
-            <el-button size="small" class="delbutton" round @click="onCloseDialog"> 取 消 </el-button>
-            <el-button size="small" class="delbutton" round type="danger" style="margin-left: 8px" @click="onDeleteUser"> 确 定 </el-button>
+            <el-space>
+                <el-button style="width: 120px" @click="onCloseDialog">取消</el-button>
+                <el-button style="width: 120px" type="danger" :loading="deleteLoading" @click="onDeleteUser">确定</el-button>
+            </el-space>
         </div>
     </el-dialog>
 </template>
 
 <script>
-import { SuccessFilled, RemoveFilled } from "@element-plus/icons-vue";
-import { msgcon } from "../../utils/message.js";
+import SvgIcon from "../../components/SvgIcon/SvgIcon.vue";
+import { msg } from "../../utils/message.ts";
 import { formatTime } from "../../utils/date.js";
+import { withDelay } from "../../utils/common.js";
 import { DeleteAccount } from "../../api/index.js";
 
 export default {
@@ -56,12 +55,14 @@ export default {
         },
     },
     components: {
-        SuccessFilled,
-        RemoveFilled,
+        SvgIcon,
     },
     data() {
         return {
             dialogVisible: false,
+            // Submit protection
+            deleteLoading: false,
+            deleteSubmitFlag: 1, // 1=submittable, 0=submitting
         };
     },
     methods: {
@@ -70,6 +71,7 @@ export default {
 
         /** Open delete confirmation dialog */
         openDeleteUserDialog() {
+            this.deleteSubmitFlag = 1;
             this.dialogVisible = true;
         },
 
@@ -80,19 +82,24 @@ export default {
 
         /** Request delete account api */
         async loadDeleteAccount(data) {
+            this.deleteLoading = true;
             try {
-                await DeleteAccount(data);
+                await withDelay(() => DeleteAccount(data));
                 this.dialogVisible = false;
                 this.$parent?.onRefresh?.();
-                this.$message.success(msgcon("删除成功"));
+                msg.success("删除成功");
             } catch (err) {
-                const msg = err.data?.metadata?.message || "Unknown error";
-                this.$message.error(msgcon(`删除失败：${msg}`));
+                msg.error(err?.message);
+            } finally {
+                this.deleteLoading = false;
+                this.deleteSubmitFlag = 1;
             }
         },
 
         /** Confirm delete operation */
         onDeleteUser() {
+            if (this.deleteSubmitFlag === 0) return;
+            this.deleteSubmitFlag = 0;
             const userIds = this.vdata.map((item) => item.id);
             const data = { user_ids: userIds };
             this.loadDeleteAccount(data);
