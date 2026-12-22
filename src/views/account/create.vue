@@ -80,12 +80,14 @@
                                     </el-table-column>
                                 </el-table>
                             </el-form>
-                            <div class="table-footer">
-                                <el-button @click="handAddRow()" link :disabled="addButton">
-                                    <el-icon :size="16" style="color: #191919"><CirclePlus /></el-icon>
-                                    <el-text style="margin-left: 5px">添加用户</el-text>
-                                </el-button>
-                                <el-text style="color: #808080; margin-left: 10px">您本次还可以创建{{ residueUser }}个用户。</el-text>
+                            <div style="margin-top: 8px">
+                                <el-space style="margin-left: 8px">
+                                    <el-button @click="handAddRow()" link :disabled="addButton" class="add-user-btn">
+                                        <el-icon> <CirclePlus /> </el-icon>
+                                        <span style="margin-left: 5px">添加用户</span>
+                                    </el-button>
+                                    <el-text style="color: #808080; margin-left: 10px">您本次还可以创建{{ residueUser }}个用户。</el-text>
+                                </el-space>
                             </div>
                         </div>
                     </div>
