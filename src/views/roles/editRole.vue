@@ -22,7 +22,13 @@
             <el-tab-pane label="用户管理" name="first">
                 <div>
                     <el-button type="primary" @click="onRoleBindUser">添加用户</el-button>
-                    <el-button type="primary" :disabled="removeUserMore" :loading="unbindUserMoreLoading" @click="onUnbindUserMore"> 移除用户 </el-button>
+                    <el-button
+                        type="primary"
+                        :disabled="removeUserMore"
+                        :loading="unbindUserMoreLoading"
+                        @click="onUnbindUserMore">
+                        移除用户
+                    </el-button>
                     <el-button type="primary" :loading="usersLoading" @click="onRefreshUserFromRole">刷新</el-button>
                 </div>
                 <div>
@@ -30,7 +36,10 @@
                         <el-table-column type="selection" width="55" :selectable="userSelected" />
                         <el-table-column prop="account" label="账号名称">
                             <template #default="scope">
-                                <el-link type="primary" :href="`${routerPrefix}/#/users/settings/${scope.row.id}`" target="_blank">
+                                <el-link
+                                    type="primary"
+                                    :href="`${routerPrefix}/#/users/settings/${scope.row.id}`"
+                                    target="_blank">
                                     {{ scope.row.account }}
                                 </el-link>
                             </template>
@@ -51,21 +60,42 @@
                         </el-table-column>
                     </el-table>
                 </div>
+                <div class="pagination">
+                    <Pagination
+                        :pageTotal="userPageTotal"
+                        :pageSize="userPageSize"
+                        @CurrentChange="onUserCurrentChange"
+                        @SizeChange="onUserSizeChange" />
+                </div>
             </el-tab-pane>
             <el-tab-pane label="策略管理" name="second">
                 <div>
-                    <el-button type="primary" :disabled="!rolrInfo.editable" @click="onRoleBindPolices">添加策略</el-button>
-                    <el-button type="primary" :disabled="removePolicyMore" :loading="unbindPolicyMoreLoading" @click="onUnbindPoliciesMore">
+                    <el-button type="primary" :disabled="!rolrInfo.editable" @click="onRoleBindPolices"
+                        >添加策略</el-button
+                    >
+                    <el-button
+                        type="primary"
+                        :disabled="removePolicyMore"
+                        :loading="unbindPolicyMoreLoading"
+                        @click="onUnbindPoliciesMore">
                         移除策略
                     </el-button>
-                    <el-button type="primary" :loading="policiesLoading" @click="onRefreshPoliciesFromRole">刷新</el-button>
+                    <el-button type="primary" :loading="policiesLoading" @click="onRefreshPoliciesFromRole"
+                        >刷新</el-button
+                    >
                 </div>
                 <div>
-                    <el-table :data="policies" @selection-change="handleSelectionChangePolicies" v-loading="policiesLoading">
+                    <el-table
+                        :data="policies"
+                        @selection-change="handleSelectionChangePolicies"
+                        v-loading="policiesLoading">
                         <el-table-column type="selection" width="55" :selectable="selected" />
                         <el-table-column prop="name" label="策略名称">
                             <template #default="scope">
-                                <el-link type="primary" :href="`${routerPrefix}/#/policies/${scope.row.id}`" target="_blank">
+                                <el-link
+                                    type="primary"
+                                    :href="`${routerPrefix}/#/policies/${scope.row.id}`"
+                                    target="_blank">
                                     {{ scope.row.name }}
                                 </el-link>
                             </template>
@@ -85,6 +115,13 @@
                         </el-table-column>
                     </el-table>
                 </div>
+                <div class="pagination">
+                    <Pagination
+                        :pageTotal="policyPageTotal"
+                        :pageSize="policyPageSize"
+                        @CurrentChange="onPolicyCurrentChange"
+                        @SizeChange="onPolicySizeChange" />
+                </div>
             </el-tab-pane>
         </el-tabs>
     </el-card>
@@ -101,16 +138,24 @@
 
 <script>
 import { Refresh } from "@element-plus/icons-vue";
+import Pagination from "../../components/pagination/pagination.vue";
 import { formatTime } from "../../utils/date.js";
 import { msg } from "../../utils/message.ts";
-import { withDelay } from "../../utils/common.js";
-import { SelectRoleInfo, SelectUserFromRole, SelectPoliciesFromRole, UnbindRoleAndUser, UnbindRoleAndPolicies } from "../../api/index.js";
+import { withDelay, convertToLimitOffset } from "../../utils/common.js";
+import {
+    SelectRoleInfo,
+    SelectUserFromRole,
+    SelectPoliciesFromRole,
+    UnbindRoleAndUser,
+    UnbindRoleAndPolicies,
+} from "../../api/index.js";
 
 export default {
     name: "EditRoleIndex",
     setup() {
         return {
             Refresh,
+            Pagination,
         };
     },
     data() {
@@ -131,6 +176,14 @@ export default {
             // Tab 级 loading
             usersLoading: false,
             policiesLoading: false,
+            // 用户分页
+            userPageTotal: 0,
+            userPageSize: 10,
+            userPage: 1,
+            // 策略分页
+            policyPageTotal: 0,
+            policyPageSize: 10,
+            policyPage: 1,
             // Submit protection
             unbindUserSubmitFlag: 1, // 单用户移除
             unbindUserMoreSubmitFlag: 1, // 批量移除用户
@@ -157,26 +210,35 @@ export default {
         },
         async loadSelectUserFromRole(role_id) {
             this.usersLoading = true;
-            const paths = { rid: role_id };
             try {
-                const res = await withDelay(() => SelectUserFromRole(paths));
-                this.users = res.payload.users;
+                const res = await withDelay(() =>
+                    SelectUserFromRole({ rid: role_id }, { ...convertToLimitOffset(this.userPage, this.userPageSize) }),
+                );
+                this.users = res.payload.users || [];
+                this.userPageTotal = res.payload.page_info?.total || 0;
             } catch (err) {
                 msg.error(err?.message);
                 this.users = [];
+                this.userPageTotal = 0;
             } finally {
                 this.usersLoading = false;
             }
         },
         async loadSelectPoliciesFromRole(role_id) {
             this.policiesLoading = true;
-            const paths = { rid: role_id };
             try {
-                const res = await withDelay(() => SelectPoliciesFromRole(paths));
-                this.policies = res.payload.policies;
+                const res = await withDelay(() =>
+                    SelectPoliciesFromRole(
+                        { rid: role_id },
+                        { ...convertToLimitOffset(this.policyPage, this.policyPageSize) },
+                    ),
+                );
+                this.policies = res.payload.policies || [];
+                this.policyPageTotal = res.payload.page_info?.total || 0;
             } catch (err) {
                 msg.error(err?.message);
                 this.policies = [];
+                this.policyPageTotal = 0;
             } finally {
                 this.policiesLoading = false;
             }
@@ -184,7 +246,11 @@ export default {
         onRefresh() {
             this.loading = true;
             const role_id = this.roleId;
-            Promise.all([this.loadSelectRoleInfo(role_id), this.loadSelectUserFromRole(role_id), this.loadSelectPoliciesFromRole(role_id)]).finally(() => {
+            Promise.all([
+                this.loadSelectRoleInfo(role_id),
+                this.loadSelectUserFromRole(role_id),
+                this.loadSelectPoliciesFromRole(role_id),
+            ]).finally(() => {
                 this.loading = false;
             });
         },
@@ -282,6 +348,28 @@ export default {
         onRefreshUserFromRole() {
             const role_id = this.$route.query.rid;
             return this.loadSelectUserFromRole(role_id);
+        },
+        // 用户分页切换
+        onUserCurrentChange(p) {
+            this.userPage = p;
+            this.onRefreshUserFromRole();
+        },
+        // 用户每页条数切换
+        onUserSizeChange(s) {
+            this.userPageSize = s;
+            this.userPage = 1;
+            this.onRefreshUserFromRole();
+        },
+        // 策略分页切换
+        onPolicyCurrentChange(p) {
+            this.policyPage = p;
+            this.onRefreshPoliciesFromRole();
+        },
+        // 策略每页条数切换
+        onPolicySizeChange(s) {
+            this.policyPageSize = s;
+            this.policyPage = 1;
+            this.onRefreshPoliciesFromRole();
         },
         onRoleBindUser() {
             const role_id = this.$route.query.rid;

@@ -7,10 +7,17 @@
         </template>
 
         <div>
-            <el-table :data="allRole" style="width: 100%" v-loading="loading" @selection-change="handleSelectionChange">
-                <el-table-column type="selection" width="55" />
-                <el-table-column prop="name" label="Role Name" show-overflow-tooltip />
-                <el-table-column prop="description" label="Description" show-overflow-tooltip />
+            <el-table :data="allRole" style="width: 100%" v-loading="loading" :row-class-name="rowClassName" @selection-change="handleSelectionChange">
+                <el-table-column type="selection" width="55" :selectable="isSelectable" />
+                <el-table-column prop="name" label="角色名称" show-overflow-tooltip />
+                <el-table-column prop="description" label="描述" show-overflow-tooltip />
+                <el-table-column label="状态" width="100" align="center">
+                    <template #default="{ row }">
+                        <span class="status-tag" :class="row.bound ? 'status-tag--bound' : 'status-tag--bindable'">
+                            {{ row.bound ? "已绑定" : "可绑定" }}
+                        </span>
+                    </template>
+                </el-table-column>
             </el-table>
         </div>
 
@@ -31,7 +38,7 @@ import Pagination from "../../components/pagination/pagination.vue";
 import { withDelay, convertToLimitOffset } from "../../utils/common.js";
 import { formatTime } from "../../utils/date.js";
 import { msg } from "../../utils/message.ts";
-import { GetRoles, RoleBindingUser } from "../../api/index.js";
+import { GetRoles, RoleBindingUser, RbacRelationsStatus } from "../../api/index.js";
 
 export default {
     name: "AddRoleIndex",
@@ -56,6 +63,16 @@ export default {
         /** Format date */
         formatDate(time) {
             return formatTime(time);
+        },
+
+        /** 已绑定的行不可选 */
+        isSelectable(row) {
+            return !row.bound;
+        },
+
+        /** 已绑定的行加个样式 */
+        rowClassName({ row }) {
+            return row.bound ? "row-bound" : "";
         },
 
         /** Handle table selection change */
@@ -89,20 +106,54 @@ export default {
         /** Submit binding */
         onSubmit() {
             if (this.submitFlag === 0) return;
+            if (this.bindRole.length === 0) {
+                msg.warning("请选择要绑定的角色");
+                return;
+            }
             this.submitFlag = 0;
             this.loadRoleBindingUser(this.bindRole, this.ChoosingUser);
         },
 
-        /** Get all role list */
+        /** Get all role list（含绑定状态，一次性赋值避免跳动） */
         async loadGetRoles(page_size, page) {
             this.loading = true;
             try {
                 const params = convertToLimitOffset(page, page_size);
-                const res = await withDelay(() => GetRoles(params));
-                this.allRole = res.payload?.items || [];
+                const res = await GetRoles(params);
+                const roles = res.payload?.items || [];
                 this.pageTotal = res.payload?.page_info?.total || 0;
+
+                // 先查绑定状态，合并后再一次性赋值
+                this.allRole = await this.mergeBindStatus(roles);
+                this.bindRole = [];
             } finally {
                 this.loading = false;
+            }
+        },
+
+        /** 查询当前页角色与当前用户的绑定状态，返回合并后的列表 */
+        async mergeBindStatus(roles) {
+            if (!roles || roles.length === 0) return [];
+            const userId = this.$route.params.user_id;
+            const ids = roles.map((r) => r.id);
+            try {
+                const data = {
+                    role: {
+                        subject: { name: "user", id: userId },
+                        ids,
+                    },
+                };
+                const res = await withDelay(() => RbacRelationsStatus(data), 280);
+                const relation = res.payload?.role || [];
+                const boundSet = new Set(relation.filter((item) => item.bound).map((item) => item.id));
+                return roles.map((r) => ({
+                    ...r,
+                    bound: boundSet.has(r.id),
+                }));
+            } catch (err) {
+                // 绑定状态查询失败不阻塞列表展示，降级为全部可绑定
+                msg.error(err?.message || "查询绑定关系失败");
+                return roles.map((r) => ({ ...r, bound: false }));
             }
         },
 
@@ -129,3 +180,10 @@ export default {
     },
 };
 </script>
+
+<style scoped>
+.row-bound {
+    color: #909399;
+    background-color: #f5f7fa;
+}
+</style>

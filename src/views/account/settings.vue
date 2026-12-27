@@ -78,6 +78,10 @@
                         </template>
                     </el-table-column>
                 </el-table>
+
+                <div class="pagination">
+                    <Pagination :pageTotal="rolePageTotal" :pageSize="rolePageSize" @CurrentChange="onRoleCurrentChange" @SizeChange="onRoleSizeChange" />
+                </div>
             </el-tab-pane>
 
             <!-- Access Credential -->
@@ -115,17 +119,19 @@
 
 <script>
 import { Refresh, SuccessFilled, RemoveFilled } from "@element-plus/icons-vue";
+import Pagination from "../../components/pagination/pagination.vue";
 import SafetySet from "./safetyset.vue";
 import CredentialTab from "./credential.vue";
 import AnnotationTab from "./annotation.vue";
 import { formatTime } from "../../utils/date.js";
 import { msg } from "../../utils/message.ts";
-import { withDelay } from "../../utils/common.js";
+import { withDelay, convertToLimitOffset } from "../../utils/common.js";
 import { AccountDetail, SelectRoleFromUser, SelectPoliciesFromRole, UnbindRoleAndUser } from "../../api/index.js";
 
 export default {
     name: "SettingsIndex",
     components: {
+        Pagination,
         SafetySet,
         CredentialTab,
         AnnotationTab,
@@ -151,6 +157,10 @@ export default {
             // Tab 级 loading
             rolesLoading: false,
             policiesLoading: false,
+            // 所属角色分页
+            rolePageTotal: 0,
+            rolePageSize: 10,
+            rolePage: 1,
             user: { id: "", editable: false },
             routerPrefix: "/uias",
             // Remove role submit protection
@@ -187,14 +197,17 @@ export default {
             }
         },
 
-        /** Load roles associated with the user */
+        /** Load roles associated with the user（分页） */
         async loadSelectRoleFromUser(uid) {
             this.rolesLoading = true;
             try {
-                const res = await withDelay(() => SelectRoleFromUser({ uid }));
+                const res = await withDelay(() => SelectRoleFromUser({ uid }, { ...convertToLimitOffset(this.rolePage, this.rolePageSize) }));
                 this.roles = res.payload?.roles || [];
+                this.rolePageTotal = res.payload?.page_info?.total || 0;
             } catch (err) {
                 msg.error(err?.message);
+                this.roles = [];
+                this.rolePageTotal = 0;
             } finally {
                 this.rolesLoading = false;
             }
@@ -259,6 +272,19 @@ export default {
         /** Refresh policy list */
         onRefreshPolicies() {
             return this.loadSelectPoliciesFromRole();
+        },
+
+        /** 所属角色分页切换 */
+        onRoleCurrentChange(p) {
+            this.rolePage = p;
+            this.onRefreshRole();
+        },
+
+        /** 所属角色每页条数切换 */
+        onRoleSizeChange(s) {
+            this.rolePageSize = s;
+            this.rolePage = 1;
+            this.onRefreshRole();
         },
 
         /** SafetySet 修改成功：只驱动安全设置区 loading，不联动顶部用户信息卡片 */

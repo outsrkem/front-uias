@@ -84,3 +84,31 @@ body {
     display: flex;
     align-items: center;
 }
+
+
+// 仿写el-tag样式，用于用户，角色，策略绑定状态
+// 避免el-tag渲染的闪跳
+.status-tag {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    padding: 0 8px;
+    box-sizing: border-box;
+
+    font-size: 12px;
+    white-space: nowrap;
+    border-radius: 4px;
+}
+
+.status-tag--bound {
+    color: #909399;
+    background-color: #f4f4f5;
+    border-color: #e9e9eb;
+}
+
+.status-tag--bindable {
+    color: #67c23a;
+    background-color: #f0f9eb;
+    border-color: #e1f3d8;
+}
