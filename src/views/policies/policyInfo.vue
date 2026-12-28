@@ -34,6 +34,9 @@
                         <el-table-column prop="description" label="描述" show-overflow-tooltip />
                     </el-table>
                 </div>
+                <div class="pagination">
+                    <Pagination :pageTotal="rolePageTotal" :pageSize="rolePageSize" @CurrentChange="onRoleCurrentChange" @SizeChange="onRoleSizeChange" />
+                </div>
             </el-tab-pane>
         </el-tabs>
     </el-card>
@@ -41,13 +44,17 @@
 
 <script>
 import { Refresh } from "@element-plus/icons-vue";
+import Pagination from "../../components/pagination/pagination.vue";
 import { formatTime } from "../../utils/date.js";
-import { withDelay } from "../../utils/common.js";
+import { withDelay, convertToLimitOffset } from "../../utils/common.js";
 import { msg } from "../../utils/message.ts";
 import { SelectPolicyInfo, SelectRolesFromPolicy } from "../../api/index.js";
 
 export default {
     name: "PolicyInfoIndex",
+    components: {
+        Pagination,
+    },
     setup() {
         return { Refresh };
     },
@@ -61,6 +68,10 @@ export default {
             // Tab 级 loading
             contentLoading: false,
             rolesLoading: false,
+            // 所属角色分页
+            rolePageTotal: 0,
+            rolePageSize: 10,
+            rolePage: 1,
         };
     },
     methods: {
@@ -85,18 +96,40 @@ export default {
             }
         },
 
-        // 获取关联角色列表（驱动所属角色 loading）
+        // 获取关联角色列表（驱动所属角色 loading，分页）
         async loadSelectRolesFromPolicy(policyId) {
             this.rolesLoading = true;
             try {
-                const res = await withDelay(() => SelectRolesFromPolicy({ policy_id: policyId }));
+                const res = await withDelay(() =>
+                    SelectRolesFromPolicy(
+                        {
+                            policy_id: policyId,
+                        },
+                        { ...convertToLimitOffset(this.rolePage, this.rolePageSize) },
+                    ),
+                );
                 this.roles = res.payload?.roles || [];
+                this.rolePageTotal = res.payload?.page_info?.total || 0;
             } catch (err) {
                 msg.error(err?.message);
                 this.roles = [];
+                this.rolePageTotal = 0;
             } finally {
                 this.rolesLoading = false;
             }
+        },
+
+        // 所属角色分页切换
+        onRoleCurrentChange(p) {
+            this.rolePage = p;
+            this.loadSelectRolesFromPolicy(this.policyId);
+        },
+
+        // 所属角色每页条数切换
+        onRoleSizeChange(s) {
+            this.rolePageSize = s;
+            this.rolePage = 1;
+            this.loadSelectRolesFromPolicy(this.policyId);
         },
 
         // tab 切换：仅保存状态到路由，不重新拉数据
@@ -118,6 +151,8 @@ export default {
     },
     created() {
         this.policyId = this.$route.params.policy_id;
+        const pane = this.$route.query.pane;
+        if (pane) this.activeName = pane;
         this.onRefresh();
     },
 };

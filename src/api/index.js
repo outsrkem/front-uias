@@ -35,36 +35,37 @@ export const DeletePolicies = (data) => ajax("/api/uias/v1/uias/policy", "DELETE
 
 // 角色和用户绑定
 export const RoleBindingUser = (data) => ajax("/api/uias/v1/uias/roles/binding/users", "POST", null, data);
-// 角色和用户解绑  /v1/uias/roles/binding/users
+// 角色和用户解绑
 export const UnbindRoleAndUser = (data) => ajax("/api/uias/v1/uias/roles/binding/users", "DELETE", null, data);
 
-// 角色和策略绑定 /v1/uias/roles/binding/policies
+// 角色和策略绑定   POET /v1/uias/roles/binding/policies
+// 角色和策略解绑 DELETE /v1/uias/roles/binding/policies
 export const RoleBindingPolicies = (data) => ajax("/api/uias/v1/uias/roles/binding/policies", "POST", null, data);
-// 角色和策略解绑 /v1/uias/roles/binding/policies
 export const UnbindRoleAndPolicies = (data) => ajax("/api/uias/v1/uias/roles/binding/policies", "DELETE", null, data);
 
-// 查询用户所属角色 /v1/uias/user/center/user/5e5ec5f23180475fa546ee6c30c045b1/roles
-export const SelectRoleFromUser = (paths) => ajax(`/api/uias/v1/uias/user/center/user/${paths.uid}/roles`, "GET");
-// 查询策略所在的角色 /v1/uias/user/center/policy/143803b88da447bf87d5225a2832896e/roles
-export const SelectRolesFromPolicy = (paths) => ajax(`/api/uias/v1/uias/user/center/policy/${paths.policy_id}/roles`, "GET");
-
-// 查询角色绑定的策略 /v1/uias/user/center/role/7ca007cc2cb44824b22383f2fa43bb0c/policies
-export const SelectPoliciesFromRole = (paths) => ajax(`/api/uias/v1/uias/user/center/role/${paths.rid}/policies`, "GET");
-// 查询角色绑定的用户 /v1/uias/user/center/role/7ca007cc2cb44824b22383f2fa43bb0c/users
-export const SelectUserFromRole = (paths) => ajax(`/api/uias/v1/uias/user/center/role/${paths.rid}/users`, "GET");
+// 查询用户所属角色   GET /v1/uias/user/center/user/5e5ec5f23180475fa546ee6c30c045b1/roles
+// 查询策略所在的角色 GET /v1/uias/user/center/policy/143803b88da447bf87d5225a2832896e/roles
+// 查询角色绑定的策略 GET /v1/uias/user/center/role/7ca007cc2cb44824b22383f2fa43bb0c/policies
+// 查询角色绑定的用户 GET /v1/uias/user/center/role/7ca007cc2cb44824b22383f2fa43bb0c/users
+// 批量查询绑定状态  POST /v1/rbac/relations/status
+export const SelectRoleFromUser = (paths, params) => ajax(`/api/uias/v1/uias/user/center/user/${paths.uid}/roles`, "GET", params);
+export const SelectRolesFromPolicy = (paths, params) => ajax(`/api/uias/v1/uias/user/center/policy/${paths.policy_id}/roles`, "GET", params);
+export const SelectPoliciesFromRole = (paths, params) => ajax(`/api/uias/v1/uias/user/center/role/${paths.rid}/policies`, "GET", params);
+export const SelectUserFromRole = (paths, params) => ajax(`/api/uias/v1/uias/user/center/role/${paths.rid}/users`, "GET", params);
+export const RbacRelationsStatus = (data) => ajax(`/api/uias/v1/rbac/relations/status`, "POST", null, data);
 
 // 查询服务 /v1/uias/server/service
-export const SelectService = () => ajax(`/api/uias/v1/uias/server/service`, "GET");
-// 查询actions {{endpoint}}/v1/uias/server/actions?service_id=e94994cb7e2c4d929e516ea593d4154d
-export const SelectActions = (params) => ajax("/api/uias/v1/uias/server/actions", "GET", params);
+// 查询actions /v1/uias/server/actions?service_id=xxx
 // 创建策略 /v1/uias/policy
-export const CreatePolicy = (data) => ajax("/api/uias/v1/uias/policy", "POST", null, data);
 // 修改策略 /v1/uias/policy/:policy_id
+export const SelectService = () => ajax(`/api/uias/v1/uias/server/service`, "GET");
+export const SelectActions = (params) => ajax("/api/uias/v1/uias/server/actions", "GET", params);
+export const CreatePolicy = (data) => ajax("/api/uias/v1/uias/policy", "POST", null, data);
 export const EditPolicy = (paths, data) => ajax(`/api/uias/v1/uias/policy/${paths.policyId}`, "PATCH", null, data);
 
-// 查看系统配置 /v1/uias/system/options
+// 查看系统配置  GET /v1/uias/system/options
+// 更新系统配置 POST /v1/uias/system/options
 export const SelectRules = () => ajax(`/api/uias/v1/uias/system/rules`, "GET");
-// 更新系统配置 /v1/uias/system/options
 export const UpdateRules = (data) => ajax("/api/uias/v1/uias/system/rules", "PATCH", null, data);
 
 // 凭据管理
@@ -78,9 +79,9 @@ export const DeleteCredential = (paths, data) => ajax(`/api/uias/v1/uias/user/ce
 export const EditCredential = (paths, data) => ajax(`/api/uias/v1/uias/user/center/${paths.uid}/credential/${paths.cid}`, "PATCH", null, data);
 
 // 标签管理
-// 查询标签 GET /v1/uias/user/:userId/annotation
-export const GetAnnotation = (paths) => ajax(`/api/uias/v1/uias/user/${paths.uid}/annotation`, "GET", null);
+// 查询标签    GET /v1/uias/user/:userId/annotation
 // 删除标签 DELETE /v1/uias/user/:userId/annotation
+// 添加标签   POST /v1/uias/user/:userId/annotation
+export const GetAnnotation = (paths) => ajax(`/api/uias/v1/uias/user/${paths.uid}/annotation`, "GET", null);
 export const DelAnnotation = (paths, data) => ajax(`/api/uias/v1/uias/user/${paths.uid}/annotation`, "DELETE", null, data);
-// 添加标签 POST /v1/uias/user/:userId/annotation
 export const AddAnnotation = (paths, data) => ajax(`/api/uias/v1/uias/user/${paths.uid}/annotation`, "POST", null, data);
