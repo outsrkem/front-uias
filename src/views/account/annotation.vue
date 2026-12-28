@@ -121,9 +121,6 @@ export default {
             return this.loadGetAnnotation();
         },
     },
-    created() {
-        this.onRefresh();
-    },
 };
 </script>
 
