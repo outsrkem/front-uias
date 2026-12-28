@@ -33,6 +33,7 @@ All notable changes to this project will be documented in this file.
 - 用户页面样式展示优化
 - 布局：图标文字对齐、可点击区域、滚动内边距
 - 控制台链接点击区域优化
+- 用户详情页面用户不存在时展示友好提示
 
 ## [0.3.0] - 2026-09-17
 

@@ -413,9 +413,6 @@ export default {
             this.loadDeleteCredential(this.deleteFrom[0].id);
         },
     },
-    created() {
-        this.onRefresh();
-    },
 };
 </script>
 

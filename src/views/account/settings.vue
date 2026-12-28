@@ -13,7 +13,8 @@
             </div>
         </template>
 
-        <el-descriptions>
+        <el-empty v-if="userNotFound" description="该用户不存在或已被删除，请返回用户列表" />
+        <el-descriptions v-else>
             <el-descriptions-item label="账号名称">{{ basicInfo.account }}</el-descriptions-item>
             <el-descriptions-item label="用户ID">{{ basicInfo.id }}</el-descriptions-item>
             <el-descriptions-item label="状态">
@@ -40,7 +41,7 @@
     </el-card>
 
     <div style="margin-bottom: 10px" />
-    <el-card>
+    <el-card v-if="!userNotFound">
         <el-tabs v-model="activeName" @tab-change="tabChange">
             <!-- Security Settings -->
             <el-tab-pane label="安全设置" name="first">
@@ -50,7 +51,7 @@
             </el-tab-pane>
 
             <!-- Assigned Roles -->
-            <el-tab-pane label="所属角色" name="second">
+            <el-tab-pane label="所属角色" name="second" lazy>
                 <div style="margin-bottom: 12px">
                     <el-button type="success" :disabled="!basicInfo.editable" @click="onUserBindRole"> 加入角色 </el-button>
                     <el-button type="primary" style="margin-left: 8px" :loading="rolesLoading" @click="onRefreshRole"> 刷新 </el-button>
@@ -85,17 +86,17 @@
             </el-tab-pane>
 
             <!-- Access Credential -->
-            <el-tab-pane label="访问凭据" name="credential">
+            <el-tab-pane label="访问凭据" name="credential" lazy>
                 <CredentialTab ref="credentialTab" :vdata="user" />
             </el-tab-pane>
 
             <!-- Tag Management -->
-            <el-tab-pane label="标签管理" name="annotation">
+            <el-tab-pane label="标签管理" name="annotation" lazy>
                 <AnnotationTab ref="annotationTab" :vdata="user" />
             </el-tab-pane>
 
             <!-- Authorization Record -->
-            <el-tab-pane label="授权记录" name="third">
+            <el-tab-pane label="授权记录" name="third" lazy>
                 <div style="margin-bottom: 12px">
                     <el-button type="primary" :loading="policiesLoading" @click="onRefreshPolicies"> 刷新 </el-button>
                 </div>
@@ -127,6 +128,14 @@ import { formatTime } from "../../utils/date.js";
 import { msg } from "../../utils/message.ts";
 import { withDelay, convertToLimitOffset } from "../../utils/common.js";
 import { AccountDetail, SelectRoleFromUser, SelectPoliciesFromRole, UnbindRoleAndUser } from "../../api/index.js";
+
+/**
+ * 从 request.js reject 出来的对象中提取 HTTP 状态码
+ */
+function getHttpStatus(err) {
+    if (typeof err?.status === "number") return err.status;
+    return 0;
+}
 
 export default {
     name: "SettingsIndex",
@@ -165,19 +174,13 @@ export default {
             routerPrefix: "/uias",
             // Remove role submit protection
             removeLoadingId: "",
-            removeSubmitFlag: 1, // 1=submittable, 0=submitting
+            removeSubmitFlag: 1,
+            userNotFound: false,
         };
     },
     methods: {
-        /** Date formatting utility */
         formatDate: formatTime,
 
-        /** Load user detail information
-         *  @param {string} user_id
-         *  @param {object} opts
-         *  @param {boolean} opts.withSafety   是否驱动安全设置区 loading（默认 false）
-         *  @param {boolean} opts.withUserCard 是否驱动顶部用户信息卡片 loading（默认 true）
-         */
         async loadAccountDetail(user_id, { withSafety = false, withUserCard = true } = {}) {
             if (withUserCard) this.userLoading = true;
             if (withSafety) this.safetyLoading = true;
@@ -189,15 +192,26 @@ export default {
                     id: user_id,
                     editable: !!this.basicInfo.editable,
                 };
+                this.userNotFound = false;
             } catch (err) {
-                msg.error(err?.message);
+                const status = getHttpStatus(err);
+                if (status === 404) {
+                    this.userNotFound = true;
+                    this.basicInfo = {};
+                    this.roles = [];
+                    this.policies = [];
+                    this.rolePageTotal = 0;
+                    this.user = { ...this.user, id: user_id, editable: false };
+                    msg.warning("该用户不存在或已被删除，请返回用户列表");
+                } else {
+                    msg.error(err?.message || "加载用户信息失败");
+                }
             } finally {
                 if (withUserCard) this.userLoading = false;
                 if (withSafety) this.safetyLoading = false;
             }
         },
 
-        /** Load roles associated with the user（分页） */
         async loadSelectRoleFromUser(uid) {
             this.rolesLoading = true;
             try {
@@ -213,7 +227,6 @@ export default {
             }
         },
 
-        /** Batch load policies linked to roles (safe concurrency) */
         async loadSelectPoliciesFromRole() {
             this.policiesLoading = true;
             this.policies = [];
@@ -247,7 +260,6 @@ export default {
             }
         },
 
-        /** Unbind user from role */
         async loadUnbindRoleAndUser(roleId, userId) {
             try {
                 await UnbindRoleAndUser({
@@ -264,52 +276,53 @@ export default {
             }
         },
 
-        /** Refresh role list */
         onRefreshRole() {
+            if (this.userNotFound) return;
             return this.loadSelectRoleFromUser(this.userId);
         },
 
-        /** Refresh policy list */
         onRefreshPolicies() {
+            if (this.userNotFound) return;
             return this.loadSelectPoliciesFromRole();
         },
 
-        /** 所属角色分页切换 */
         onRoleCurrentChange(p) {
             this.rolePage = p;
             this.onRefreshRole();
         },
 
-        /** 所属角色每页条数切换 */
         onRoleSizeChange(s) {
             this.rolePageSize = s;
             this.rolePage = 1;
             this.onRefreshRole();
         },
 
-        /** SafetySet 修改成功：只驱动安全设置区 loading，不联动顶部用户信息卡片 */
         onSafetyUpdated() {
             this.loadAccountDetail(this.userId, { withSafety: true, withUserCard: false });
         },
 
-        /** 刷新当前激活的 tab 数据 */
+        /**
+         * 刷新当前激活的 tab 数据
+         * 注意：lazy 模式下子组件首次挂载要等 DOM 更新，调用其 onRefresh 前需 nextTick
+         */
         async refreshCurrentTab() {
+            if (this.userNotFound) return;
             switch (this.activeName) {
                 case "first":
-                    // 安全设置：只让安全设置区转圈，不联动顶部用户信息卡片
                     await this.loadAccountDetail(this.userId, { withSafety: true, withUserCard: false });
                     break;
                 case "second":
                     await this.loadSelectRoleFromUser(this.userId);
                     break;
                 case "credential":
-                    await this.$refs.credentialTab?.onRefresh?.();
+                    await this.$nextTick();
+                    await this.$refs.credentialTab.onRefresh();
                     break;
                 case "annotation":
-                    await this.$refs.annotationTab?.onRefresh?.();
+                    await this.$nextTick();
+                    await this.$refs.annotationTab.onRefresh();
                     break;
                 case "third":
-                    // policies 依赖 roles：先用现有 roles 立即拉一次，同时刷 roles，roles 回来后再校准重拉
                     this.loadSelectPoliciesFromRole();
                     await this.loadSelectRoleFromUser(this.userId);
                     await this.loadSelectPoliciesFromRole();
@@ -319,7 +332,6 @@ export default {
             }
         },
 
-        /** Switch tab + save status to router + 切换即刷新当前 tab 数据 */
         async tabChange(val) {
             this.activeName = val;
             this.$router.push({
@@ -328,7 +340,6 @@ export default {
             await this.refreshCurrentTab();
         },
 
-        /** Remove role from user */
         onRemoveRoleFromUser(row) {
             if (this.removeSubmitFlag === 0) return;
             this.removeSubmitFlag = 0;
@@ -336,41 +347,40 @@ export default {
             this.loadUnbindRoleAndUser(row.id, this.userId);
         },
 
-        /** Navigate to role binding page */
         onUserBindRole() {
             this.$router.push(`/users/settings/${this.userId}/addRole`);
         },
 
-        /** 顶部刷新：始终刷新用户信息，再按当前卡片刷新对应内容 */
         async onRefresh() {
             if (this.loading) return;
             this.loading = true;
             try {
-                // 顶部刷新：始终驱动顶部用户信息卡片 loading；若当前在安全设置，同时驱动安全设置区
-                const userPromise = this.loadAccountDetail(this.userId, {
+                await this.loadAccountDetail(this.userId, {
                     withSafety: this.activeName === "first",
                     withUserCard: true,
                 });
 
+                if (this.userNotFound) return;
+
                 switch (this.activeName) {
                     case "first":
-                        await userPromise;
                         break;
                     case "second":
-                        await Promise.all([userPromise, this.loadSelectRoleFromUser(this.userId)]);
+                        await this.loadSelectRoleFromUser(this.userId);
                         break;
                     case "credential":
-                        await Promise.all([userPromise, this.$refs.credentialTab?.onRefresh?.()]);
+                        await this.$nextTick();
+                        await this.$refs.credentialTab.onRefresh();
                         break;
                     case "annotation":
-                        await Promise.all([userPromise, this.$refs.annotationTab?.onRefresh?.()]);
+                        await this.$nextTick();
+                        await this.$refs.annotationTab.onRefresh();
                         break;
                     case "third":
-                        await Promise.all([userPromise, this.loadSelectRoleFromUser(this.userId)]);
+                        await this.loadSelectRoleFromUser(this.userId);
                         await this.loadSelectPoliciesFromRole();
                         break;
                     default:
-                        await userPromise;
                         break;
                 }
             } finally {
@@ -379,29 +389,31 @@ export default {
         },
     },
     created() {
-        // Get user ID from route params
         this.userId = this.$route.params.user_id || "";
         this.user.id = this.userId;
 
-        // Restore tab status from route query
         const pane = this.$route.query.pane;
         if (pane) this.activeName = pane;
 
-        // 初始加载：顶部卡片正常 loading；若初始就在安全设置，安全设置区单独 loading
+        // 先确认用户是否存在，再加载关联数据 / 刷新当前 tab，避免 404 后误触发子组件请求
         this.loadAccountDetail(this.userId, {
             withSafety: this.activeName === "first",
             withUserCard: true,
-        });
-        this.loadSelectRoleFromUser(this.userId).then(() => {
-            if (this.activeName === "third") {
-                this.loadSelectPoliciesFromRole();
-            }
-        });
+        }).then(() => {
+            if (this.userNotFound) return;
 
-        this.$nextTick(() => {
-            if (this.activeName !== "first") {
-                this.refreshCurrentTab();
-            }
+            this.loadSelectRoleFromUser(this.userId).then(() => {
+                if (this.userNotFound) return;
+                if (this.activeName === "third") {
+                    this.loadSelectPoliciesFromRole();
+                }
+            });
+
+            this.$nextTick(() => {
+                if (this.activeName !== "first") {
+                    this.refreshCurrentTab();
+                }
+            });
         });
     },
 };

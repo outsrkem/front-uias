@@ -65,6 +65,7 @@ request.interceptors.response.use(
             const err = new Error(msg);
             err.ecode = meta.ecode;
             err.meta = meta;
+            err.status = status || 0;
             return Promise.reject(err);
         }
 
@@ -75,6 +76,11 @@ request.interceptors.response.use(
             ElMessage.error({ message: "服务端内部异常，请稍后重试", plain: true, grouping: true });
             return Promise.reject(error.response);
         }
+
+        if (response) {
+            response.message = `[REQUEST]请求失败(${status})`;
+        }
+
         return Promise.reject(error.response);
     },
 );
